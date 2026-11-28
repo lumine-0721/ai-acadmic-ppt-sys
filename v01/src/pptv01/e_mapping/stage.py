@@ -35,7 +35,8 @@ from pptv01.bivia_judge import (
     BiviaJudge,
     bivia_session,
     encode_image_for_bivia,
-    format_bivia_probability,
+    quoted_reference,
+    REFERENCE_INSTRUCTION,
     guarded_verdict,
     record_bivia_outcome,
 )
@@ -211,7 +212,7 @@ def _apply_bivia_e_gate(
     run_dir: Path,
     bivia: BiviaJudge,
     *,
-    stats: dict[str, int] | None = None,
+    stats: dict[str, Any] | None = None,
 ) -> SlideAssetMapping:
     page_by_id = {p.page_id: p for p in slide_plan.pages}
     updated: list[MappingEntry] = []
@@ -246,30 +247,28 @@ def _apply_bivia_e_gate(
                     "relevance_note": _merge_note(m.relevance_note, f"bivia: not_run (read_error: {type(exc).__name__})"),
                 }))
                 continue
-            verdict = guarded_verdict(
-                bivia.judge_image_veto,
+            verdict = guarded_verdict(lambda: bivia.judge_cascade(
                 "Does this image genuinely match the required entity/scene for this slide and planned usage "
                 "(not a wrong place, wrong object, or unrelated decorative graphic)?",
                 slide_ctx,
-                b64,
-                mime=mime,
-                mode="deep",
-            )
+                images=[{"b64": b64, "mime": mime}],
+                image_veto=True,
+            ))
             record_bivia_outcome(stats, verdict.outcome)
             if verdict.outcome == "veto":
                 rejected.setdefault(key, []).append(
-                    f"{m.page_id}: bivia image veto ({format_bivia_probability(verdict.probability)})"
+                    f"{m.page_id}: bivia image veto ({verdict.detail})"
                 )
                 updated.append(m.model_copy(update={
                     "accepted": False,
                     "relevance": "irrelevant",
                     "relevance_note": _merge_note(
                         m.relevance_note,
-                        f"bivia veto ({format_bivia_probability(verdict.probability)}): image vetoed — 待补充替换素材",
+                        f"bivia veto ({verdict.detail}): image vetoed — 待补充替换素材",
                     ),
                 }))
             elif verdict.outcome == "uncertain":
-                reason_tag = verdict.reason or "low_confidence"
+                reason_tag = verdict.detail
                 rejected.setdefault(key, []).append(f"{m.page_id}: bivia uncertain ({reason_tag}) 待补充人工复核")
                 updated.append(m.model_copy(update={
                     "accepted": False,
@@ -282,11 +281,11 @@ def _apply_bivia_e_gate(
             elif verdict.outcome == "not_vetoed":
                 # Image yes is veto-only, NEVER upgrades relevance to 'relevant'.
                 updated.append(m.model_copy(update={
-                    "relevance_note": _merge_note(m.relevance_note, "bivia: not_vetoed (image yes is not proof)"),
+                    "relevance_note": _merge_note(m.relevance_note, f"bivia: not_vetoed ({verdict.detail}; image yes is not proof)"),
                 }))
             else:
                 updated.append(m.model_copy(update={
-                    "relevance_note": _merge_note(m.relevance_note, f"bivia: not_run ({verdict.reason or 'error'})"),
+                    "relevance_note": _merge_note(m.relevance_note, f"bivia: not_run ({verdict.detail})"),
                 }))
         elif asset.kind == "reference":
             ref_path = run_dir / asset.file_path
@@ -296,35 +295,33 @@ def _apply_bivia_e_gate(
                     ref_snippet = ref_path.read_text(encoding="utf-8", errors="ignore")[:1500]
                 except OSError:
                     ref_snippet = ""
-            verdict = guarded_verdict(
-                bivia.judge_boolean,
-                "Are this slide's claims and citation usage supported by and pertinent to this reference record?",
-                f"{slide_ctx}\nreference_record:\n{ref_snippet}",
-                mode="deep",
-            )
+            verdict = guarded_verdict(lambda: bivia.judge_cascade(
+                "Are this slide's claims and citation usage supported by and pertinent to this reference record? " + REFERENCE_INSTRUCTION,
+                f"{slide_ctx}\nreference_record:\n{quoted_reference(ref_snippet)}",
+            ))
             record_bivia_outcome(stats, verdict.outcome)
             if verdict.outcome == "pass":
                 updated.append(m.model_copy(update={
                     "relevance": "relevant",
                     "relevance_note": _merge_note(
                         m.relevance_note,
-                        f"bivia: pass ({format_bivia_probability(verdict.probability)})",
+                        f"bivia: pass ({verdict.detail})",
                     ),
                 }))
             elif verdict.outcome == "veto":
                 rejected.setdefault(key, []).append(
-                    f"{m.page_id}: bivia reference veto ({format_bivia_probability(verdict.probability)})"
+                    f"{m.page_id}: bivia reference veto ({verdict.detail})"
                 )
                 updated.append(m.model_copy(update={
                     "accepted": False,
                     "relevance": "irrelevant",
                     "relevance_note": _merge_note(
                         m.relevance_note,
-                        f"bivia veto ({format_bivia_probability(verdict.probability)}): reference unsupported — 待补充",
+                        f"bivia veto ({verdict.detail}): reference unsupported — 待补充",
                     ),
                 }))
             elif verdict.outcome == "uncertain":
-                reason_tag = verdict.reason or "low_confidence"
+                reason_tag = verdict.detail
                 rejected.setdefault(key, []).append(f"{m.page_id}: bivia uncertain ({reason_tag}) 待补充人工复核")
                 updated.append(m.model_copy(update={
                     "accepted": False,
@@ -336,7 +333,7 @@ def _apply_bivia_e_gate(
                 }))
             else:
                 updated.append(m.model_copy(update={
-                    "relevance_note": _merge_note(m.relevance_note, f"bivia: not_run ({verdict.reason or 'error'})"),
+                    "relevance_note": _merge_note(m.relevance_note, f"bivia: not_run ({verdict.detail})"),
                 }))
         else:
             updated.append(m)
@@ -452,7 +449,7 @@ def run_stage_e(
     *,
     vision_client: ChatClient | None = None,
     bivia: BiviaJudge | None = None,
-    bivia_stats_out: dict[str, int] | None = None,
+    bivia_stats_out: dict[str, Any] | None = None,
 ) -> tuple[SlideAssetMapping, list[dict[str, Any]]]:
     run_dir_p = Path(run_dir) if run_dir is not None else Path(".")
     planned_by_asset: dict[str, list[str]] = (
@@ -531,7 +528,7 @@ def run_stage_e(
         if own_vision is not None:
             own_vision.close()
 
-    with bivia_session(bivia, bivia_stats_out) as eff_bivia:
+    with bivia_session(bivia, bivia_stats_out, stage=True) as eff_bivia:
         if eff_bivia is not None:
             gate_stats = dict(bivia_stats_out or {})
             try:

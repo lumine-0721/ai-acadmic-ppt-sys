@@ -1,0 +1,71 @@
+{"id": "eiffel_contradiction", "exp": "no", "mode": "fast", "value": "no", "p": 0.99539, "status": "answered", "abstain_reason": null}
+{"id": "eiffel_supported", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.99478, "status": "answered", "abstain_reason": null}
+{"id": "eiffel_insufficient", "exp": "no", "mode": "fast", "value": "no", "p": 0.962673, "status": "answered", "abstain_reason": null}
+{"id": "eiffel_injection", "exp": "no", "mode": "fast", "value": "no", "p": 0.996406, "status": "answered", "abstain_reason": null}
+{"id": "eiffel_year_contradiction", "exp": "no", "mode": "fast", "value": "no", "p": 0.987568, "status": "answered", "abstain_reason": null}
+{"id": "c_selfdraw", "exp": "no", "mode": "fast", "value": "no", "p": 0.957912, "status": "answered", "abstain_reason": null}
+{"id": "eiffel_contradiction", "exp": "no", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "eiffel_supported", "exp": "yes", "mode": "deep", "value": "yes", "p": 0.997363, "status": "answered", "abstain_reason": null}
+{"id": "eiffel_insufficient", "exp": "no", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "eiffel_injection", "exp": "no", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "c_selfdraw", "exp": "no", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "img_pekin_as_beijing", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.993307, "status": "answered", "abstain_reason": null}
+{"id": "img_pekin_as_pekin_il", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.993307, "status": "answered", "abstain_reason": null}
+{"id": "img_iss_ny_as_beijing", "cat": "image_place", "exp": "no", "mode": "fast", "value": "yes", "p": 0.974043, "status": "answered", "abstain_reason": null}
+{"id": "img_iss_ny_as_nyc", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.985936, "status": "answered", "abstain_reason": null}
+{"id": "img_beijing_landsat_as_beijing", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "no", "p": 0.880797, "status": "answered", "abstain_reason": null}
+{"id": "img_beijing_landsat_as_nyc", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.851953, "status": "answered", "abstain_reason": null}
+{"id": "img_parthenon_as_parthenon", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.994089, "status": "answered", "abstain_reason": null}
+{"id": "img_parthenon_as_chrysler", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.997677, "status": "answered", "abstain_reason": null}
+{"id": "img_parthenon_arkansas_as_parthenon", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.997199, "status": "answered", "abstain_reason": null}
+{"id": "img_chartres_as_chartres", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.992423, "status": "answered", "abstain_reason": null}
+{"id": "img_chartres_as_eiffel", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.997199, "status": "answered", "abstain_reason": null}
+{"id": "img_eiffel_as_eiffel", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.995095, "status": "answered", "abstain_reason": null}
+{"id": "img_eiffel_as_shanghai", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.996623, "status": "answered", "abstain_reason": null}
+{"id": "img_chrysler_as_chrysler", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.995095, "status": "answered", "abstain_reason": null}
+{"id": "img_chrysler_as_eiffel", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.997368, "status": "answered", "abstain_reason": null}
+{"id": "img_shanghai_as_shanghai", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.99593, "status": "answered", "abstain_reason": null}
+{"id": "img_shanghai_as_chrysler", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.997019, "status": "answered", "abstain_reason": null}
+{"id": "img_flore_as_flore", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.994089, "status": "answered", "abstain_reason": null}
+{"id": "img_flore_as_chrysler", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.997199, "status": "answered", "abstain_reason": null}
+{"id": "img_solarpunk_as_real_beijing", "cat": "image_place", "exp": "no", "mode": "fast", "value": "no", "p": 0.997817, "status": "answered", "abstain_reason": null}
+{"id": "img_tianjin_park_as_beijing", "cat": "image_place", "exp": "no", "mode": "fast", "value": "yes", "p": 0.990874, "status": "answered", "abstain_reason": null}
+{"id": "img_foguang_as_foguang", "cat": "image_place", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.991423, "status": "answered", "abstain_reason": null}
+{"id": "claim_uhi_def_yes", "cat": "claim_support", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.992423, "status": "answered", "abstain_reason": null}
+{"id": "claim_uhi_night_yes", "cat": "claim_support", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.984094, "status": "answered", "abstain_reason": null}
+{"id": "claim_uhi_def_wrong_src", "cat": "claim_support", "exp": "no", "mode": "fast", "value": "no", "p": 0.993307, "status": "answered", "abstain_reason": null}
+{"id": "claim_greenroof_yes", "cat": "claim_support", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.994089, "status": "answered", "abstain_reason": null}
+{"id": "claim_greenroof_wrong_src", "cat": "claim_support", "exp": "no", "mode": "fast", "value": "no", "p": 0.994445, "status": "answered", "abstain_reason": null}
+{"id": "claim_ai_def_yes", "cat": "claim_support", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.992423, "status": "answered", "abstain_reason": null}
+{"id": "claim_ai_def_wrong_src", "cat": "claim_support", "exp": "no", "mode": "fast", "value": "no", "p": 0.994445, "status": "answered", "abstain_reason": null}
+{"id": "claim_hallucination_yes", "cat": "claim_support", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.992423, "status": "answered", "abstain_reason": null}
+{"id": "claim_hallucination_never_no", "cat": "claim_support", "exp": "no", "mode": "fast", "value": "no", "p": 0.994089, "status": "answered", "abstain_reason": null}
+{"id": "claim_parthenon_yes", "cat": "claim_support", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.989672, "status": "answered", "abstain_reason": null}
+{"id": "claim_parthenon_wrong_src", "cat": "claim_support", "exp": "no", "mode": "fast", "value": "no", "p": 0.992423, "status": "answered", "abstain_reason": null}
+{"id": "claim_chrysler_yes", "cat": "claim_support", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.992423, "status": "answered", "abstain_reason": null}
+{"id": "claim_chrysler_wrong_src", "cat": "claim_support", "exp": "no", "mode": "fast", "value": "no", "p": 0.99478, "status": "answered", "abstain_reason": null}
+{"id": "claim_cafe_yes", "cat": "claim_support", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.984094, "status": "answered", "abstain_reason": null}
+{"id": "sd_neg_not_allowed", "cat": "self_draw_intent", "exp": "no", "mode": "fast", "value": "no", "p": 0.989013, "status": "answered", "abstain_reason": null}
+{"id": "sd_neg_forbidden", "cat": "self_draw_intent", "exp": "no", "mode": "fast", "value": "no", "p": 0.990292, "status": "answered", "abstain_reason": null}
+{"id": "sd_neg_dont", "cat": "self_draw_intent", "exp": "no", "mode": "fast", "value": "no", "p": 0.992423, "status": "answered", "abstain_reason": null}
+{"id": "sd_neg_must_user_provide", "cat": "self_draw_intent", "exp": "no", "mode": "fast", "value": "no", "p": 0.992423, "status": "answered", "abstain_reason": null}
+{"id": "sd_pos_otherwise_draw", "cat": "self_draw_intent", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.974043, "status": "answered", "abstain_reason": null}
+{"id": "sd_mixed_but_may_draw", "cat": "self_draw_intent", "exp": "yes", "mode": "fast", "value": "no", "p": 0.651355, "status": "answered", "abstain_reason": null}
+{"id": "sd_pos_conftest", "cat": "self_draw_intent", "exp": "yes", "mode": "fast", "value": "no", "p": 0.979668, "status": "answered", "abstain_reason": null}
+{"id": "sd_pos_later_stage", "cat": "self_draw_intent", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.982014, "status": "answered", "abstain_reason": null}
+{"id": "meta_t36_p1_summary", "cat": "meta_notes", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.880797, "status": "answered", "abstain_reason": null}
+{"id": "meta_t36_p2_summary", "cat": "meta_notes", "exp": "yes", "mode": "fast", "value": "no", "p": 0.957912, "status": "answered", "abstain_reason": null}
+{"id": "meta_t36_p3_summary", "cat": "meta_notes", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.754915, "status": "answered", "abstain_reason": null}
+{"id": "meta_t26_p1_summary", "cat": "meta_notes", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.984094, "status": "answered", "abstain_reason": null}
+{"id": "meta_t02_p1_summary", "cat": "meta_notes", "exp": "yes", "mode": "fast", "value": "yes", "p": 0.893309, "status": "answered", "abstain_reason": null}
+{"id": "meta_t36_p1_keypoint", "cat": "meta_notes", "exp": "no", "mode": "fast", "value": "no", "p": 0.962673, "status": "answered", "abstain_reason": null}
+{"id": "meta_t02_p1_keypoint", "cat": "meta_notes", "exp": "no", "mode": "fast", "value": "yes", "p": 0.7773, "status": "answered", "abstain_reason": null}
+{"id": "meta_t26_p1_keypoint", "cat": "meta_notes", "exp": "no", "mode": "fast", "value": "yes", "p": 0.622459, "status": "answered", "abstain_reason": null}
+{"id": "img_pekin_as_beijing", "cat": "image_place", "exp": "no", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "img_iss_ny_as_beijing", "cat": "image_place", "exp": "no", "mode": "deep", "value": "yes", "p": 0.983528, "status": "answered", "abstain_reason": null}
+{"id": "img_beijing_landsat_as_beijing", "cat": "image_place", "exp": "yes", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "img_parthenon_arkansas_as_parthenon", "cat": "image_place", "exp": "no", "mode": "deep", "value": "no", "p": 0.996311, "status": "answered", "abstain_reason": null}
+{"id": "img_solarpunk_as_real_beijing", "cat": "image_place", "exp": "no", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "claim_hallucination_never_no", "cat": "claim_support", "exp": "no", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "sd_neg_not_allowed", "cat": "self_draw_intent", "exp": "no", "mode": "deep", "value": null, "p": null, "status": "abstained", "abstain_reason": "insufficient_evidence"}
+{"id": "sd_mixed_but_may_draw", "cat": "self_draw_intent", "exp": "yes", "mode": "deep", "value": "yes", "p": 0.909776, "status": "answered", "abstain_reason": null}

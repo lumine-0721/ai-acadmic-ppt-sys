@@ -92,8 +92,14 @@ def _abstaining_judge(requests):
 
 
 def _assert_deep_abstentions(requests, stats):
-    assert requests and all(p["mode"] == "deep" and p["allow_abstain"] is True for p in requests)
-    assert stats == {"uncertain": len(requests)}
+    assert requests and len(requests) % 2 == 0
+    assert all(p["mode"] == "fast" and "allow_abstain" not in p for p in requests[::2])
+    assert all(p["mode"] == "deep" and p["allow_abstain"] is True for p in requests[1::2])
+    n = len(requests) // 2
+    assert stats["uncertain"] == n and not any(stats.get(k) for k in ("pass", "not_vetoed", "veto", "not_run"))
+    assert stats["calls"] == {"fast": n, "deep": n}
+    assert stats["paths"] == {"fast": 0, "fast>deep": n}
+
 
 
 def _setup_eh_fixture(run_dir: Path, *, with_image: bool = True, with_ref: bool = True):
@@ -290,13 +296,13 @@ def test_stage_c_deep_abstention(tmp_path):
     reqs, _ = run_stage_c(*_c_inputs(), FakeClient([GOOD_C]), tmp_path,
                           bivia=_abstaining_judge(requests), bivia_stats_out=stats)
     _assert_deep_abstentions(requests, stats)
-    assert len(requests) == len(reqs.requirements)
+    assert len(requests) == 2 * len(reqs.requirements)
     assert all(any("待补充" in a for a in r.acceptance) for r in reqs.requirements)
 
 
-def test_stage_c_veto_once_without_llm_retry(tmp_path):
+def test_stage_c_veto_once_per_object_per_reask_round(tmp_path):
     pp, sp = _c_inputs()
-    client = FakeClient([GOOD_C])
+    client = FakeClient([GOOD_C, GOOD_C])
     stats, requests = {}, []
 
     def handler(request):
@@ -306,8 +312,9 @@ def test_stage_c_veto_once_without_llm_retry(tmp_path):
 
     with pytest.raises(RequirementRuleError, match="A001: bivia veto"):
         run_stage_c(pp, sp, client, tmp_path, bivia=_judge_with(handler), bivia_stats_out=stats)
-    assert len(client.calls) == 1 and len(requests) == 2
-    assert stats == {"veto": 1, "pass": 1}
+    assert len(client.calls) == 2 and len(requests) == 8
+    assert stats["veto"] == stats["pass"] == 2
+    assert stats["calls"] == {"fast": 4, "deep": 4}
     assert not (tmp_path / "asset_requirements.json").exists()
 
 
@@ -319,12 +326,12 @@ def test_stage_c_bivia_veto_uncertain_and_fail_open(tmp_path):
     reqs_pass, _ = run_stage_c(pp, sp, FakeClient([GOOD_C]), tmp_path / "pass", bivia=j_pass)
     assert all("Bivia" not in a for r in reqs_pass.requirements for a in r.acceptance)
 
-    # A semantic veto rejects directly; it is not a malformed LLM response.
+    # Direct validation rejects; the stage offers one independent semantic reask.
     j_veto = _judge_with({"value": "no", "probability": 0.91, "status": "answered"})
     with pytest.raises(RequirementRuleError, match="bivia veto"):
         build_requirements(GOOD_C, pp, sp, bivia=j_veto)
     with pytest.raises(RequirementRuleError, match="bivia veto"):
-        run_stage_c(pp, sp, FakeClient([GOOD_C]), tmp_path / "veto", bivia=j_veto)
+        run_stage_c(pp, sp, FakeClient([GOOD_C, GOOD_C]), tmp_path / "veto", bivia=j_veto)
 
     # Abstain and low confidence (< 0.90) NEVER count as pass -> annotate 待补充 / needs_review
     for idx, body in enumerate((
@@ -354,7 +361,7 @@ def test_stage_e_deep_abstention_for_image_and_reference(tmp_path):
     mp, _ = run_stage_e(*_setup_eh_fixture(tmp_path), tmp_path,
                         bivia=_abstaining_judge(requests), bivia_stats_out=stats)
     _assert_deep_abstentions(requests, stats)
-    assert sorted("images" in p for p in requests) == [False, True]
+    assert sorted("images" in p for p in requests[::2]) == [False, True]
     assert len(mp.mappings) == 2
     assert all(not m.accepted and m.relevance == "not_assessed" and "待补充" in m.relevance_note
                for m in mp.mappings)
@@ -433,10 +440,8 @@ def _prepare_h(run_dir):
 
 
 class _RaisingJudge:
-    def judge_boolean(self, *args, **kwargs):
+    def judge_cascade(self, *args, **kwargs):
         raise RuntimeError("unavailable")
-
-    judge_image_veto = judge_boolean
 
 
 def test_stage_c_raising_judge_records_not_run(tmp_path):
@@ -507,7 +512,7 @@ def test_stage_h_bivia_veto_uncertain_yes_not_proof_and_fail_open(tmp_path, monk
         **h_kwargs,
         bivia=_abstaining_judge(requests), bivia_stats_out=stats,
     )
-    _assert_deep_abstentions(requests, {k: v for k, v in stats.items() if v})
+    _assert_deep_abstentions(requests, stats)
     assert {bool(p.get("images")) for p in requests} == {True, False}
     unc_issues = [i for i in rep_unc.issues if "bivia uncertain" in i.description and "待补充" in i.description]
     assert len(unc_issues) >= 1
@@ -544,7 +549,7 @@ def test_stage_h_sparse_stats_render_missing_counts_as_zero(tmp_path):
     report, _ = run_stage_h(
         pptx_path, splan, tmp_path, **kwargs, bivia=_abstaining_judge([]), bivia_stats_out=stats,
     )
-    assert set(stats) == {"uncertain"} and stats["uncertain"] > 0
+    assert set(stats) == {"uncertain", "calls", "paths", "billable_tokens"} and stats["uncertain"] > 0
     assert (f"bivia_judge: pass=0, not_vetoed=0, veto=0, uncertain={stats['uncertain']}, not_run=0"
             in report.diagnostics)
 

@@ -28,8 +28,10 @@ from pptv01.contracts import (
 from pptv01.bivia_judge import (
     BiviaJudge,
     bivia_session,
+    bivia_stage_substep_status,
     encode_image_for_bivia,
-    format_bivia_probability,
+    quoted_reference,
+    REFERENCE_INSTRUCTION,
     new_bivia_stats,
     guarded_verdict,
     record_bivia_outcome,
@@ -77,7 +79,7 @@ def _run_bivia_h_checks(
     run_dir: Path,
     bivia: BiviaJudge,
     *,
-    stats: dict[str, int],
+    stats: dict[str, Any],
 ) -> list[QAIssue]:
     """Read-only Bivia veto check on rendered pictures & footer citations (fail-open, image veto-only)."""
     from pptx import Presentation
@@ -148,14 +150,12 @@ def _run_bivia_h_checks(
                 except Exception:  # noqa: BLE001
                     record_bivia_outcome(stats, "not_run")
                     continue
-                verdict = guarded_verdict(
-                    bivia.judge_image_veto,
+                verdict = guarded_verdict(lambda: bivia.judge_cascade(
                     "Does this rendered slide picture match the slide title, key points, and intended usage?",
                     f"page_id: {pid}\ntitle: {slide_title}\nkey_points: {slide_pts}\nusage: {usage}\nasset: {bound_id} {desc}",
-                    b64,
-                    mime=mime,
-                    mode="deep",
-                )
+                    images=[{"b64": b64, "mime": mime}],
+                    image_veto=True,
+                ))
                 record_bivia_outcome(stats, verdict.outcome)
                 if verdict.outcome == "veto":
                     issues.append(QAIssue(
@@ -163,7 +163,7 @@ def _run_bivia_h_checks(
                         kind=QAIssueKind.content_asset_mismatch,
                         severity=Severity.major,
                         element_id=eid,
-                        description=f"bivia veto ({format_bivia_probability(verdict.probability)}): rendered image {bound_id} vetoed — 待补充替换素材",
+                        description=f"bivia veto ({verdict.detail}): rendered image {bound_id} vetoed — 待补充替换素材",
                     ))
                 elif verdict.outcome == "uncertain":
                     issues.append(QAIssue(
@@ -171,7 +171,7 @@ def _run_bivia_h_checks(
                         kind=QAIssueKind.content_asset_mismatch,
                         severity=Severity.minor,
                         element_id=eid,
-                        description=f"bivia uncertain ({verdict.reason or 'low_confidence'}): 渲染图片 {bound_id} 待补充人工复核 (needs_review, not passed)",
+                        description=f"bivia uncertain ({verdict.detail}): 渲染图片 {bound_id} 待补充人工复核 (needs_review, not passed)",
                     ))
 
         ref_entries = ref_maps_by_page.get(pid, [])
@@ -180,14 +180,12 @@ def _run_bivia_h_checks(
                 f"page_id: {pid}\ntitle: {slide_title}\nkey_points: {slide_pts}\n"
                 f"slide_body: {' | '.join(slide_texts)[:800]}\n"
                 f"footer_citations: {' | '.join(footer_texts)}\n"
-                f"references:\n" + "\n".join(f"[{rid}] {txt}" for rid, txt in ref_entries)
+                f"references:\n" + quoted_reference("\n".join(f"[{rid}] {txt}" for rid, txt in ref_entries))
             )
-            verdict = guarded_verdict(
-                bivia.judge_boolean,
-                "Are the statements and citations on this slide supported by the cited reference entries?",
+            verdict = guarded_verdict(lambda: bivia.judge_cascade(
+                "Are the statements and citations on this slide supported by the cited reference entries? " + REFERENCE_INSTRUCTION,
                 cite_state,
-                mode="deep",
-            )
+            ))
             record_bivia_outcome(stats, verdict.outcome)
             if verdict.outcome == "veto":
                 issues.append(QAIssue(
@@ -195,7 +193,7 @@ def _run_bivia_h_checks(
                     kind=QAIssueKind.content_asset_mismatch,
                     severity=Severity.major,
                     element_id="footer" if footer_texts else None,
-                    description=f"bivia veto ({format_bivia_probability(verdict.probability)}): slide claim unsupported by cited reference — 待补充核实出处",
+                    description=f"bivia veto ({verdict.detail}): slide claim unsupported by cited reference — 待补充核实出处",
                 ))
             elif verdict.outcome == "uncertain":
                 issues.append(QAIssue(
@@ -203,7 +201,7 @@ def _run_bivia_h_checks(
                     kind=QAIssueKind.content_asset_mismatch,
                     severity=Severity.minor,
                     element_id="footer" if footer_texts else None,
-                    description=f"bivia uncertain ({verdict.reason or 'low_confidence'}): 文献支撑待补充人工复核 (needs_review, not passed)",
+                    description=f"bivia uncertain ({verdict.detail}): 文献支撑待补充人工复核 (needs_review, not passed)",
                 ))
 
     return issues
@@ -225,7 +223,7 @@ def run_stage_h(
     installed_fonts: list[str] | None = None,
     max_repair_rounds: int = MAX_REPAIR_ROUNDS,
     bivia: BiviaJudge | None = None,
-    bivia_stats_out: dict[str, int] | None = None,
+    bivia_stats_out: dict[str, Any] | None = None,
 ) -> tuple[QAReport, list[Path]]:
     """Render deck.pptx to render/slide_*.png, measure, inspect QA, run bounded repairs + recheck."""
     pptx_path = Path(pptx_path)
@@ -378,7 +376,7 @@ def run_stage_h(
     bivia_diag: str | None = None
     h_stats = bivia_stats_out if bivia_stats_out is not None else new_bivia_stats()
     prior_not_run = h_stats.get("not_run", 0)
-    with bivia_session(bivia, h_stats) as eff_bivia:
+    with bivia_session(bivia, h_stats, stage=True) as eff_bivia:
         if eff_bivia is not None:
             gate_stats = h_stats.copy()
             try:
@@ -395,8 +393,7 @@ def run_stage_h(
                 if bk not in seen_keys:
                     seen_keys.add(bk)
                     final_issues.append(bi)
-            total_bivia = sum(h_stats.values())
-            if total_bivia > 0 and h_stats.get("not_run", 0) == total_bivia:
+            if bivia_stage_substep_status(h_stats) == "not_run":
                 bivia_diag = "bivia_judge: not_run"
             else:
                 bivia_diag = (

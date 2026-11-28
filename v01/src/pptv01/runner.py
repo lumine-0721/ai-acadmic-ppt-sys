@@ -19,7 +19,10 @@ from typing import Any, Callable, Literal
 
 from pptv01 import __version__
 from pptv01.a_plan import ARTIFACT as A_FILE, run_stage_a
-from pptv01.bivia_judge import BiviaJudge, bivia_session, bivia_stage_substep_status, new_bivia_stats
+from pptv01.bivia_judge import (
+    BIVIA_CASCADE_POLICY, BIVIA_DEEP_MIN_P, BIVIA_FAST_DECISIVE_P, BiviaJudge, CascadeUsage,
+    bivia_session, bivia_stage_substep_status, new_bivia_stats,
+)
 from pptv01.c_asset_requirements import ARTIFACT as C_FILE, run_stage_c
 from pptv01.b_slide_plan import ARTIFACT as B_FILE, RESEARCH_ARTIFACT, ResearchFailed, run_stage_b
 from pptv01.contracts import (
@@ -160,9 +163,9 @@ def _write_trace(run_dir: Path, stage: str, attempts: list[dict[str, Any]], mode
 
 def _bivia_tool_config(
     bivia: BiviaJudge | None,
-    c_stats: dict[str, int],
-    e_stats: dict[str, int],
-    h_stats: dict[str, int],
+    c_stats: dict[str, Any],
+    e_stats: dict[str, Any],
+    h_stats: dict[str, Any],
 ) -> dict[str, Any]:
     if bivia is None:
         return {"enabled": False, "status": "not_run"}
@@ -173,8 +176,12 @@ def _bivia_tool_config(
         "enabled": True,
         "status": status,
         "threshold": bivia.threshold,
+        "policy": BIVIA_CASCADE_POLICY,
+        "fast_decisive_p": BIVIA_FAST_DECISIVE_P,
+        "deep_min_p": BIVIA_DEEP_MIN_P,
         "counts": combined,
-        "stages": {"C": c_stats, "E": e_stats, "H": h_stats},
+        "stages": {name: {**CascadeUsage().report(), **stats} for name, stats in
+                   (("C", c_stats), ("E", e_stats), ("H", h_stats))},
     }
 
 
@@ -389,7 +396,8 @@ def _run_stages(
                 trace = getattr(e, "attempts", None)
                 files = [_write_trace(run_dir, "C", trace, client.model_id)] if trace else []
                 failure = f"stage C failed: {type(e).__name__}: {str(e)[:500]}"
-                record("C", StageStatus.failed, t0, files, failure, input_hashes=c_inputs)
+                substeps = {"bivia_judge": bivia_stage_substep_status(c_bivia_stats)} if eff_bivia is not None else None
+                record("C", StageStatus.failed, t0, files, failure, input_hashes=c_inputs, substeps=substeps)
     else:
         records["C"] = StageRecord(stage="C", name=STAGE_NAMES["C"], status=StageStatus.skipped,
                                    error="skipped: stage B did not produce a slide plan")

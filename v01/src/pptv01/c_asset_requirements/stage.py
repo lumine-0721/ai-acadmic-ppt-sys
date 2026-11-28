@@ -23,9 +23,9 @@ from pptv01.contracts import (
     write_contract,
 )
 from pptv01.bivia_judge import (
-    BiviaJudge, bivia_session, format_bivia_probability, record_bivia_outcome,
+    BiviaJudge, bivia_session, record_bivia_outcome,
 )
-from pptv01.llm import ChatClient, complete_json
+from pptv01.llm import ChatClient, LLMError, complete_json, extract_json
 
 from .prompt import SYSTEM_PROMPT, USER_TEMPLATE
 from .validate import need_catalog, validate_requirements
@@ -34,7 +34,9 @@ ARTIFACT = "asset_requirements.json"
 
 
 class RequirementRuleError(ValueError):
-    pass
+    def __init__(self, message: str, attempts: list[dict[str, Any]] | None = None):
+        super().__init__(message)
+        self.attempts = attempts or []
 
 
 class DraftRequirement(BaseModel):
@@ -80,7 +82,7 @@ def build_requirements(
     notes: Mapping[str, ResearchNote] | None = None,
     *,
     bivia: BiviaJudge | None = None,
-    bivia_stats_out: dict[str, int] | None = None,
+    bivia_stats_out: dict[str, Any] | None = None,
 ) -> AssetRequirements:
     draft = DraftRequirements.model_validate(raw)
     cat = need_catalog(slide_plan)
@@ -105,7 +107,7 @@ def build_requirements(
 
 
 def _apply_bivia_c_gate(
-    reqs: AssetRequirements, bivia: BiviaJudge, bivia_stats_out: dict[str, int] | None,
+    reqs: AssetRequirements, bivia: BiviaJudge, bivia_stats_out: dict[str, Any] | None,
 ) -> AssetRequirements:
     vetoed: list[str] = []
     updated_reqs: list[AssetRequirement] = []
@@ -117,21 +119,21 @@ def _apply_bivia_c_gate(
                 f"purpose: {r.purpose}\n"
                 f"acceptance:\n" + "\n".join(f"- {a}" for a in r.acceptance)
             )
-            verdict = bivia.judge_boolean(
+            verdict = bivia.judge_cascade(
                 "Is this asset requirement strictly free of any instruction or permission to draw natively, "
                 "self-draw, or fabricate missing visuals or data?",
                 state,
-                mode="deep",
             )
             if verdict.outcome == "veto":
                 vetoed.append(
-                    f"{r.asset_id}: bivia veto ({format_bivia_probability(verdict.probability)}): "
+                    f"{r.asset_id}: bivia veto ({verdict.detail}): "
                     "requirement appears to allow fabricating or drawing missing assets — 待补充真实来源素材"
                 )
             elif verdict.outcome == "uncertain":
                 acc = list(r.acceptance)
-                if _BIVIA_C_UNCERTAIN_NOTE not in acc:
-                    acc.append(_BIVIA_C_UNCERTAIN_NOTE)
+                note = f"{_BIVIA_C_UNCERTAIN_NOTE} ({verdict.detail})"
+                if note not in acc:
+                    acc.append(note)
                 updated_reqs.append(r.model_copy(update={"acceptance": acc}))
             else:
                 # "pass" -> keep as-is; "not_run" -> fail-open (never blocks pipeline)
@@ -154,7 +156,7 @@ def run_stage_c(
     notes: Mapping[str, ResearchNote] | None = None,
     *,
     bivia: BiviaJudge | None = None,
-    bivia_stats_out: dict[str, int] | None = None,
+    bivia_stats_out: dict[str, Any] | None = None,
 ) -> tuple[AssetRequirements, list[dict[str, Any]]]:
     notes = notes or {}
     messages = [
@@ -167,9 +169,27 @@ def run_stage_c(
     ]
     res = complete_json(client, messages, lambda raw: build_requirements(raw, production, slide_plan, notes))
     reqs: AssetRequirements = res.value
-    with bivia_session(bivia, bivia_stats_out) as eff_bivia:
+    with bivia_session(bivia, bivia_stats_out, stage=True) as eff_bivia:
         if eff_bivia is not None:
-            reqs = _apply_bivia_c_gate(reqs, eff_bivia, bivia_stats_out)
+            try:
+                reqs = _apply_bivia_c_gate(reqs, eff_bivia, bivia_stats_out)
+            except RequirementRuleError as veto:
+                # Exactly one semantic reask, outside the JSON/schema repair loop.
+                previous = res.attempts[-1]
+                previous["error"] = str(veto)
+                correction = f"{veto}\n请根据以上否决理由修正需求，只输出完整 JSON。"
+                attempt = {"attempt": len(res.attempts) + 1, "kind": "bivia_reask",
+                           "request": correction, "raw": None, "error": None}
+                res.attempts.append(attempt)
+                try:
+                    raw = client.chat(messages + [{"role": "assistant", "content": previous["raw"]},
+                                                  {"role": "user", "content": correction}])
+                    attempt["raw"] = raw
+                    revised = build_requirements(extract_json(raw), production, slide_plan, notes)
+                    reqs = _apply_bivia_c_gate(revised, eff_bivia, bivia_stats_out)
+                except (ValueError, LLMError) as exc:
+                    attempt["error"] = str(exc)
+                    raise RequirementRuleError(str(exc), res.attempts) from exc
     if run_dir is not None:
         write_contract(reqs, run_dir / ARTIFACT)
     return reqs, res.attempts
