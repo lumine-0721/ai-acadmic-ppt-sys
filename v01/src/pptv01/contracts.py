@@ -28,12 +28,14 @@ SCHEMA_VERSION = "0.1"
 
 PAGE_ID_RE = r"^S\d{3,}$"
 ASSET_ID_RE = r"^A\d{3,}$"
+REQUEST_ID_RE = r"^U\d{3,}$"
 ELEMENT_ID_RE = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
 RUN_ID_RE = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 PageId = Annotated[str, StringConstraints(pattern=PAGE_ID_RE)]
 AssetId = Annotated[str, StringConstraints(pattern=ASSET_ID_RE)]
+RequestId = Annotated[str, StringConstraints(pattern=REQUEST_ID_RE)]
 ElementId = Annotated[str, StringConstraints(pattern=ELEMENT_ID_RE)]
 RunId = Annotated[str, StringConstraints(pattern=RUN_ID_RE)]
 NeedRef = Annotated[str, StringConstraints(pattern=r"^S\d{3,}#\d+$")]   # <page_id>#<1-based index of the page's asset_need>
@@ -299,12 +301,34 @@ class AssetNeed(_Contract):
         return self
 
 
+class PageRole(str, Enum):
+    """Semantic role of a slide declared by Stage B (verified alongside content checks in QA)."""
+
+    cover = "cover"
+    section_divider = "section_divider"
+    quote_statement = "quote_statement"
+    content = "content"
+    summary = "summary"
+    appendix = "appendix"
+
+
+class PointGroup(_Contract):
+    """Semantic grouping of slide points (e.g. 2 groups -> two-content, 3 groups -> three-card)."""
+
+    heading: NonEmptyStr
+    points: list[NonEmptyStr] = Field(min_length=1)
+
+
 class SlidePage(_Contract):
     page_id: PageId
     title: NonEmptyStr
+    page_role: PageRole | None = None
+    headline: str | None = None
     goal: NonEmptyStr
     key_points: list[NonEmptyStr] = Field(min_length=1)
+    groups: list[PointGroup] = Field(default_factory=list)
     content_summary: NonEmptyStr
+    speaker_notes: str = ""
     visual_intent: NonEmptyStr
     asset_needs: list[AssetNeed] = Field(default_factory=list)
     source_refs: list[SourceRef] = Field(default_factory=list)   # research notes this page relies on
@@ -441,6 +465,9 @@ class SourceCall(_Contract):
     status: Literal["ok", "no_results", "error", "disabled"]
     hits: int = Field(default=0, ge=0)
     error: str | None = None
+    url: str | None = None
+    elapsed_s: float | None = Field(default=None, ge=0)
+    attempts: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _err(self) -> "SourceCall":
@@ -467,8 +494,11 @@ class AssetRecord(_Contract):
     height: int | None = Field(default=None, ge=1)
     retrieved_at: datetime | None = None
     notes: str = ""
+    shared_with: AssetId | None = None
     uncovered_targets: list[NonEmptyStr] = Field(default_factory=list)   # targets of a multi-target requirement NOT acquired
     candidates: list[CandidateRecord] = Field(default_factory=list)
+    visual_relevance: Literal["relevant", "weak", "irrelevant", "not_assessed"] = "not_assessed"
+    needs_review: bool = False
     checks: AssetChecks = Field(default_factory=AssetChecks)
 
     @field_validator("file_path")
@@ -497,6 +527,11 @@ class AssetRecord(_Contract):
                 raise ValueError(f"CC BY(-SA) image {self.asset_id} requires author and attribution")
         if s is AssetStatus.acquired and self.type is AssetType.reference and not self.identifier:
             raise ValueError(f"acquired reference {self.asset_id} requires an identifier (DOI)")
+        if self.shared_with is not None:
+            if self.shared_with == self.asset_id:
+                raise ValueError(f"asset {self.asset_id} cannot set shared_with to itself")
+            if s is not AssetStatus.acquired:
+                raise ValueError(f"only acquired assets can set shared_with, got {s.value}")
         return self
 
 
@@ -517,14 +552,30 @@ class AssetRegistry(_RunFile):
 # --------------------------------------------------------------------- 3.5 E
 class MappingEntry(_Contract):
     page_id: PageId
-    asset_id: AssetId
+    asset_id: AssetId | None = None
+    request_id: RequestId | None = None
     usage: NonEmptyStr
     accepted: bool
+    relevance: Literal["relevant", "weak", "irrelevant", "not_assessed"] = "not_assessed"
+    relevance_note: str = ""
+
+    @model_validator(mode="after")
+    def _has_ref(self) -> "MappingEntry":
+        if not self.asset_id and not self.request_id:
+            raise ValueError("mapping entry must identify asset_id or request_id")
+        return self
 
 
 class UnusedAsset(_Contract):
-    asset_id: AssetId
+    asset_id: AssetId | None = None
+    request_id: RequestId | None = None
     reason: NonEmptyStr
+
+    @model_validator(mode="after")
+    def _has_ref(self) -> "UnusedAsset":
+        if not self.asset_id and not self.request_id:
+            raise ValueError("unused asset must identify asset_id or request_id")
+        return self
 
 
 class SlideAssetMapping(_RunFile):
@@ -533,13 +584,15 @@ class SlideAssetMapping(_RunFile):
 
     @model_validator(mode="after")
     def _rules(self) -> "SlideAssetMapping":
-        pairs = [(m.page_id, m.asset_id) for m in self.mappings]
+        pairs = [(m.page_id, m.asset_id, m.request_id) for m in self.mappings]
         if len(set(pairs)) != len(pairs):
-            raise ValueError("duplicate (page_id, asset_id) mapping")
-        used = {m.asset_id for m in self.mappings if m.accepted}
-        clash = used & {u.asset_id for u in self.unused_assets}
-        if clash:
-            raise ValueError(f"assets both accepted on a page and listed unused: {sorted(clash)}")
+            raise ValueError("duplicate (page_id, asset_id, request_id) mapping")
+        used_a = {m.asset_id for m in self.mappings if m.accepted and m.asset_id}
+        used_u = {m.request_id for m in self.mappings if m.accepted and m.request_id}
+        clash_a = used_a & {u.asset_id for u in self.unused_assets if u.asset_id}
+        clash_u = used_u & {u.request_id for u in self.unused_assets if u.request_id}
+        if clash_a or clash_u:
+            raise ValueError(f"assets both accepted on a page and listed unused: {sorted(clash_a | clash_u)}")
         return self
 
 
@@ -551,11 +604,14 @@ class ElementKind(str, Enum):
     image = "image"
     shape = "shape"
     chart = "chart"
+    table = "table"
+    placeholder = "placeholder"
     caption = "caption"
     footer = "footer"
 
 
 TEXT_KINDS = {ElementKind.title, ElementKind.body, ElementKind.bullet, ElementKind.caption, ElementKind.footer}
+BOUND_VISUAL_KINDS = {ElementKind.image, ElementKind.chart, ElementKind.table}
 CANVAS_W_IN = 13.333
 CANVAS_H_IN = 7.5
 _EPS = 0.01
@@ -573,7 +629,13 @@ class DesignElement(_Contract):
     text: str | None = None
     font: str | None = None
     font_size_pt: float | None = Field(default=None, gt=0)
+    bold: bool = False
+    color_hex: str | None = None
+    fill_hex: str | None = None
+    line_hex: str | None = None
+    role: str = ""
     asset_id: AssetId | None = None
+    request_id: RequestId | None = None
     asset_path: RelPath | None = None
 
     @field_validator("asset_path")
@@ -585,15 +647,33 @@ class DesignElement(_Contract):
     def _by_kind(self) -> "DesignElement":
         if self.kind in TEXT_KINDS and not (self.text and self.text.strip()):
             raise ValueError(f"{self.kind.value} element {self.element_id} requires text")
-        if self.kind is ElementKind.image and not (self.asset_id and self.asset_path):
-            raise ValueError(f"image element {self.element_id} must reference a bound asset (asset_id + asset_path)")
+        if self.kind in BOUND_VISUAL_KINDS and not ((self.asset_id or self.request_id) and self.asset_path):
+            raise ValueError(
+                f"{self.kind.value} element {self.element_id} must reference a bound asset "
+                "(asset_id/request_id + asset_path)"
+            )
         if self.kind in TEXT_KINDS and self.font_size_pt is None:
             raise ValueError(f"text element {self.element_id} requires font_size_pt")
+        if self.kind is ElementKind.placeholder:
+            if not self.request_id:
+                raise ValueError(f"placeholder element {self.element_id} requires request_id")
+            if not self.element_id.startswith(f"PLACEHOLDER_{self.request_id}"):
+                raise ValueError(
+                    f"placeholder element {self.element_id} must start with PLACEHOLDER_{self.request_id}"
+                )
+            if not (self.text and "待补充：" in self.text and self.request_id in self.text):
+                raise ValueError(
+                    f"placeholder element {self.element_id} text must contain '待补充：' and {self.request_id}"
+                )
+            if self.font_size_pt is None:
+                raise ValueError(f"placeholder element {self.element_id} requires font_size_pt")
         return self
 
 
 class PageDesignEntry(_Contract):
     page_id: PageId
+    layout_id: str = ""
+    layout_name: str = ""
     canvas_width_in: float = CANVAS_W_IN
     canvas_height_in: float = CANVAS_H_IN
     elements: list[DesignElement] = Field(min_length=1)
@@ -622,6 +702,9 @@ class PageDesignEntry(_Contract):
 
 
 class PageDesign(_RunFile):
+    theme_id: NonEmptyStr = "academic-default"
+    theme_method: Literal["agent", "llm", "keyword_fallback", "explicit"] = "keyword_fallback"
+    theme_rationale: str = ""
     pages: list[PageDesignEntry] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -629,6 +712,128 @@ class PageDesign(_RunFile):
         ids = [p.page_id for p in self.pages]
         if len(set(ids)) != len(ids):
             raise ValueError("duplicate page_id in page design")
+        return self
+
+
+# ------------------------------------------------------------------ 3.6.5 G (DeckOps)
+OpId = Annotated[str, StringConstraints(pattern=r"^OP\d{4}$")]
+
+
+class DeckOpKind(str, Enum):
+    add_slide = "add_slide"
+    set_placeholder_text = "set_placeholder_text"
+    add_textbox = "add_textbox"
+    add_shape = "add_shape"
+    add_picture = "add_picture"
+    add_table = "add_table"
+    add_chart = "add_chart"
+    add_diagram = "add_diagram"
+    add_connector = "add_connector"
+    add_placeholder_box = "add_placeholder_box"
+    set_notes = "set_notes"
+    set_alt_text = "set_alt_text"
+    set_name = "set_name"
+
+
+BOUND_VISUAL_OP_KINDS = {
+    DeckOpKind.add_picture,
+    DeckOpKind.add_table,
+    DeckOpKind.add_chart,
+    DeckOpKind.add_diagram,
+    DeckOpKind.add_connector,
+}
+
+
+class DeckOp(_Contract):
+    op_id: OpId
+    page_id: PageId
+    kind: DeckOpKind
+    element_id: ElementId | None = None
+    asset_id: AssetId | None = None
+    request_id: RequestId | None = None
+    source_refs: list[NonEmptyStr] = Field(default_factory=list)
+    params: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _rules(self) -> "DeckOp":
+        fp = self.params.get("file_path")
+        if fp is not None:
+            if not isinstance(fp, str):
+                raise ValueError(f"{self.op_id}: params.file_path must be a string")
+            _check_relative_path(fp)
+
+        if self.kind in BOUND_VISUAL_OP_KINDS:
+            if not (self.asset_id or self.request_id):
+                raise ValueError(
+                    f"{self.op_id} ({self.kind.value}): visual op must be bound to an asset_id (A###) or request_id (U###)"
+                )
+            if not self.source_refs:
+                raise ValueError(
+                    f"{self.op_id} ({self.kind.value}): visual op must carry at least one provenance entry in source_refs"
+                )
+
+        if self.kind is DeckOpKind.add_picture:
+            if not self.params.get("file_path"):
+                raise ValueError(f"{self.op_id}: add_picture requires params.file_path")
+            crop = self.params.get("crop_mode", "crop_fill")
+            if crop not in ("fit", "crop_fill"):
+                raise ValueError(f"{self.op_id}: add_picture crop_mode must be 'fit' or 'crop_fill'")
+
+        if self.kind is DeckOpKind.add_table:
+            cols = self.params.get("columns")
+            rows = self.params.get("rows")
+            if not isinstance(cols, list) or not cols or not isinstance(rows, list) or not rows:
+                raise ValueError(f"{self.op_id}: add_table requires non-empty params.columns and params.rows")
+
+        if self.kind is DeckOpKind.add_chart:
+            cats = self.params.get("categories")
+            series = self.params.get("series")
+            if not isinstance(cats, list) or not cats or not isinstance(series, list) or not series:
+                raise ValueError(f"{self.op_id}: add_chart requires non-empty params.categories and params.series")
+
+        if self.kind is DeckOpKind.add_connector:
+            if not self.params.get("from_element_id") or not self.params.get("to_element_id"):
+                raise ValueError(f"{self.op_id}: add_connector requires params.from_element_id and params.to_element_id")
+
+        if self.kind is DeckOpKind.add_placeholder_box:
+            if not self.request_id:
+                raise ValueError(f"{self.op_id}: add_placeholder_box requires request_id (U###)")
+            name = str(self.params.get("shape_name") or self.element_id or "")
+            if not name.startswith(f"PLACEHOLDER_{self.request_id}"):
+                raise ValueError(f"{self.op_id}: placeholder shape_name must start with PLACEHOLDER_{self.request_id}")
+            txt = str(self.params.get("text") or "")
+            if "待补充：" not in txt or self.request_id not in txt:
+                raise ValueError(f"{self.op_id}: placeholder text must contain '待补充：' and {self.request_id}")
+
+        return self
+
+
+class DeckOps(_RunFile):
+    """Backend-agnostic deterministic operation list compiled from PageDesign for Office renderers."""
+
+    canvas_width_in: float = CANVAS_W_IN
+    canvas_height_in: float = CANVAS_H_IN
+    template_path: RelPath | None = None
+    page_ids: list[PageId] = Field(min_length=1)
+    ops: list[DeckOp] = Field(min_length=1)
+
+    @field_validator("template_path")
+    @classmethod
+    def _rel_tpl(cls, v: str | None) -> str | None:
+        return None if v is None else _check_relative_path(v)
+
+    @model_validator(mode="after")
+    def _rules(self) -> "DeckOps":
+        op_ids = [o.op_id for o in self.ops]
+        if len(set(op_ids)) != len(op_ids):
+            raise ValueError("duplicate op_id in deck_ops")
+        slide_pages = [o.page_id for o in self.ops if o.kind is DeckOpKind.add_slide]
+        if slide_pages != self.page_ids:
+            raise ValueError(f"add_slide page sequence {slide_pages} must match page_ids {self.page_ids}")
+        known_pages = set(self.page_ids)
+        for o in self.ops:
+            if o.page_id not in known_pages:
+                raise ValueError(f"{o.op_id}: unknown page_id {o.page_id}")
         return self
 
 
@@ -675,8 +880,14 @@ class QAIssue(_Contract):
 
 class QAReport(_RunFile):
     renderer: NonEmptyStr
+    render_provenance: str = ""
     rendered_pages: list[PageId]
     issues: list[QAIssue] = Field(default_factory=list)
+    missing_fonts: list[str] = Field(default_factory=list)
+    capacity_vs_measured: list[dict[str, Any]] = Field(default_factory=list)
+    occupancy: list[dict[str, Any]] = Field(default_factory=list)
+    diagnostics: list[str] = Field(default_factory=list)
+    cross_render_notes: list[str] = Field(default_factory=list)
     summary: str = ""
 
 
@@ -695,6 +906,10 @@ class StageRecord(_Contract):
     started_at: datetime | None = None
     finished_at: datetime | None = None
     output_files: list[RelPath] = Field(default_factory=list)
+    substeps: dict[str, str] = Field(default_factory=dict)
+    input_hashes: dict[str, str] = Field(default_factory=dict)
+    stale: bool = False
+    stale_reason: str | None = None
     error: str | None = None
 
     @model_validator(mode="after")
@@ -707,9 +922,99 @@ class StageRecord(_Contract):
 
 
 class RunOverall(str, Enum):
-    complete = "complete"        # all stages A-H done
-    incomplete = "incomplete"    # implemented stages ok, others not_implemented/skipped
+    complete = "complete"                                    # all stages A-H done, no open/placeholder requests
+    complete_with_placeholders = "complete_with_placeholders"  # all stages A-H done, placeholders rendered
+    needs_input = "needs_input"                              # paused waiting for user input (--on-missing wait)
+    incomplete = "incomplete"                                # implemented stages ok, others not_implemented/skipped
     failed = "failed"
+
+
+class UserRequestKind(str, Enum):
+    diagram = "diagram"
+    chart = "chart"
+    statistic = "statistic"
+    table = "table"
+    icon = "icon"
+    image = "image"
+    reference = "reference"
+    other = "other"
+
+
+class UserRequestFallback(str, Enum):
+    placeholder = "placeholder"
+    omit_element = "omit_element"
+    wait = "wait"
+
+
+class UserRequestStatus(str, Enum):
+    open = "open"
+    provided = "provided"
+    declined = "declined"
+    placeholder_rendered = "placeholder_rendered"
+
+
+class ProvidedInput(_Contract):
+    file: RelPath
+    sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    source: NonEmptyStr
+    license: NonEmptyStr
+    note: str = ""
+
+    @field_validator("file")
+    @classmethod
+    def _rel(cls, v: str) -> str:
+        return _check_relative_path(v)
+
+
+class UserInputRequest(_Contract):
+    request_id: RequestId
+    kind: UserRequestKind
+    asset_id: AssetId | None = None
+    page_ids: list[PageId] = Field(min_length=1)
+    need: NonEmptyStr
+    why: NonEmptyStr
+    format_wanted: NonEmptyStr
+    acceptance: list[NonEmptyStr] = Field(min_length=1)
+    blocking: bool
+    fallback: UserRequestFallback
+    status: UserRequestStatus = UserRequestStatus.open
+    provided: ProvidedInput | None = None
+
+    @model_validator(mode="after")
+    def _rules(self) -> "UserInputRequest":
+        if self.status is UserRequestStatus.provided and self.provided is None:
+            raise ValueError(f"request {self.request_id} with status=provided requires provided payload")
+        if self.status is not UserRequestStatus.provided and self.provided is not None:
+            raise ValueError(f"request {self.request_id} with status={self.status.value} cannot carry provided payload")
+        return self
+
+
+class UserInputRequests(_RunFile):
+    requests: list[UserInputRequest] = Field(default_factory=list)
+    summary: str = ""
+
+    @model_validator(mode="after")
+    def _unique(self) -> "UserInputRequests":
+        ids = [r.request_id for r in self.requests]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate request_id in user_input_requests")
+        aids = [r.asset_id for r in self.requests if r.asset_id is not None]
+        if len(set(aids)) != len(aids):
+            raise ValueError("duplicate asset_id in user_input_requests")
+        return self
+
+
+class UserInputRequestsSummary(_Contract):
+    path: RelPath
+    open_count: int = Field(ge=0)
+    blocking_open_count: int = Field(default=0, ge=0)
+    provided_count: int = Field(default=0, ge=0)
+    placeholder_count: int = Field(default=0, ge=0)
+
+    @field_validator("path")
+    @classmethod
+    def _rel(cls, v: str) -> str:
+        return _check_relative_path(v)
 
 
 class RunReport(_RunFile):
@@ -725,6 +1030,7 @@ class RunReport(_RunFile):
     stages: list[StageRecord]
     defaults_summary: list[str] = Field(default_factory=list)
     missing_assets: list[AssetId] = Field(default_factory=list)
+    user_input_requests: UserInputRequestsSummary | None = None
     revision_count: int = Field(default=0, ge=0)
     failure_reason: str | None = None
 
@@ -733,8 +1039,23 @@ class RunReport(_RunFile):
         codes = [s.stage for s in self.stages]
         if codes != list("ABCDEFGH"):
             raise ValueError("run report must list stages A..H exactly once, in order")
-        if self.overall is RunOverall.complete and any(s.status is not StageStatus.done for s in self.stages):
-            raise ValueError("overall=complete requires every stage done")
+        if self.overall is RunOverall.complete:
+            if any(s.status is not StageStatus.done for s in self.stages):
+                raise ValueError("overall=complete requires every stage done")
+            if self.user_input_requests and (
+                self.user_input_requests.open_count > 0 or self.user_input_requests.placeholder_count > 0
+            ):
+                raise ValueError("overall=complete is not allowed when open or placeholder requests exist")
+        if self.overall is RunOverall.complete_with_placeholders:
+            if any(s.status is not StageStatus.done for s in self.stages):
+                raise ValueError("overall=complete_with_placeholders requires every stage done")
+            if not self.user_input_requests or self.user_input_requests.open_count > 0:
+                raise ValueError("overall=complete_with_placeholders requires user_input_requests with 0 open")
+            if self.user_input_requests.placeholder_count == 0:
+                raise ValueError("overall=complete_with_placeholders requires placeholder_count > 0")
+        if self.overall is RunOverall.needs_input:
+            if not self.user_input_requests or self.user_input_requests.open_count == 0:
+                raise ValueError("overall=needs_input requires open user_input_requests")
         if self.overall is RunOverall.failed and not self.failure_reason:
             raise ValueError("overall=failed requires failure_reason")
         return self
@@ -823,7 +1144,7 @@ class GradeReport(_RunFile):
 
 class GateResult(_Contract):
     gate: NonEmptyStr
-    status: Literal["pass", "fail", "not_run"]
+    status: Literal["pass", "fail", "warn", "not_run"]
     detail: str = ""
 
 
@@ -849,8 +1170,10 @@ CONTRACT_FILES: dict[str, type[_RunFile]] = {
     "slide_plan": SlidePlan,
     "asset_requirements": AssetRequirements,
     "asset_registry": AssetRegistry,
+    "user_input_requests": UserInputRequests,
     "slide_asset_mapping": SlideAssetMapping,
     "page_design": PageDesign,
+    "deck_ops": DeckOps,
     "qa_report": QAReport,
     "run_report": RunReport,
     "grade_report": GradeReport,

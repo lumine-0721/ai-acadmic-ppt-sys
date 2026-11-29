@@ -170,6 +170,11 @@
           "default": null,
           "title": "Mime"
         },
+        "needs_review": {
+          "default": false,
+          "title": "Needs Review",
+          "type": "boolean"
+        },
         "notes": {
           "default": "",
           "title": "Notes",
@@ -199,6 +204,19 @@
           ],
           "default": null,
           "title": "Sha256"
+        },
+        "shared_with": {
+          "anyOf": [
+            {
+              "pattern": "^A\\d{3,}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shared With"
         },
         "source_name": {
           "anyOf": [
@@ -245,6 +263,17 @@
           },
           "title": "Uncovered Targets",
           "type": "array"
+        },
+        "visual_relevance": {
+          "default": "not_assessed",
+          "enum": [
+            "relevant",
+            "weak",
+            "irrelevant",
+            "not_assessed"
+          ],
+          "title": "Visual Relevance",
+          "type": "string"
         },
         "width": {
           "anyOf": [
@@ -492,10 +521,36 @@
     "SourceCall": {
       "additionalProperties": false,
       "properties": {
+        "attempts": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attempts"
+        },
         "backend": {
           "minLength": 1,
           "title": "Backend",
           "type": "string"
+        },
+        "elapsed_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Elapsed S"
         },
         "error": {
           "anyOf": [
@@ -534,6 +589,18 @@
           ],
           "title": "Status",
           "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
         }
       },
       "required": [

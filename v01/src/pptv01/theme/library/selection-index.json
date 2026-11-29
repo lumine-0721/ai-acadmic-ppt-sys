@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "attribution": "Schema adapted from zarazhangrui/frontend-slides (MIT) bold-template-pack/selection-index.json; visual style inspirations from hugohe3/ppt-master (MIT).",
+  "presets": {
+    "academic-default": {
+      "mood": ["academic", "scholarly", "authoritative"],
+      "tone": "structured",
+      "formality": "formal",
+      "density": "medium",
+      "scheme": "light-navy",
+      "best_for": ["general research seminar", "academic report", "university lecture", "organizational overview"],
+      "avoid_for": ["specialty coffee tasting", "museum architecture tour", "eco field brief"],
+      "keywords": ["学术", "研究", "报告", "论文", "综述", "course", "lecture", "research"]
+    },
+    "tech-indigo": {
+      "mood": ["technical", "modern", "analytical"],
+      "tone": "crisp",
+      "formality": "moderate",
+      "density": "medium",
+      "scheme": "tinted-indigo",
+      "best_for": ["artificial intelligence", "machine learning", "software engineering", "algorithms", "quantum computing", "distributed systems"],
+      "avoid_for": ["hospitality", "renaissance painting", "heritage monuments", "forestry ecology"],
+      "keywords": ["ai", "llm", "ml", "人工智能", "机器学习", "深度学习", "神经网络", "算法", "大模型", "软件", "架构", "系统", "算力", "模型", "编程", "科技", "量子", "计算", "区块链", "blockchain", "quantum"]
+    },
+    "warm-espresso": {
+      "mood": ["warm", "artisanal", "approachable"],
+      "tone": "conversational",
+      "formality": "low-moderate",
+      "density": "medium",
+      "scheme": "cream-espresso",
+      "best_for": ["specialty coffee", "roastery craft", "espresso bar", "cafe menu", "culinary beverage tasting"],
+      "avoid_for": ["clinical trials", "abstract mathematics", "climate science", "enterprise software", "automotive market"],
+      "keywords": ["咖啡", "咖啡店", "精品咖啡", "烘焙", "espresso", "roastery", "latte", "cafe", "coffee", "饮品", "门店咖啡", "餐饮风味", "barista", "tea"]
+    },
+    "architectural-stone": {
+      "mood": ["refined", "monumental", "museum"],
+      "tone": "reflective",
+      "formality": "formal",
+      "density": "medium",
+      "scheme": "limestone-terracotta",
+      "best_for": ["world architecture", "monuments", "urban heritage", "art history", "renaissance painting", "design history"],
+      "avoid_for": ["clinical medicine", "quarterly finance", "cafe operations"],
+      "keywords": ["建筑", "古迹", "遗产", "博物馆", "文艺复兴", "绘画", "哥特", "现代主义", "结构美学", "雕塑", "艺术", "美学", "人文", "architecture", "building", "monument", "heritage", "painting", "renaissance"]
+    },
+    "eco-canopy": {
+      "mood": ["organic", "empirical", "grounded"],
+      "tone": "scientific",
+      "formality": "formal",
+      "density": "medium",
+      "scheme": "botanical-forest",
+      "best_for": ["climate adaptation", "green infrastructure", "ecology", "wetland conservation", "environmental science"],
+      "avoid_for": ["cafe menu", "semiconductors", "art museum tour"],
+      "keywords": ["绿地", "植被", "绿化", "生态", "气候", "湿地", "碳", "环保", "可持续发展", "降温", "微气候", "环境", "green", "climate", "ecology", "wetland", "environment"]
+    },
+    "swiss-minimal": {
+      "mood": ["clean", "modular", "geometric"],
+      "tone": "concise",
+      "formality": "moderate",
+      "density": "low-medium",
+      "scheme": "monochrome-red",
+      "best_for": ["design critique", "product roadmap", "swiss typography", "concise executive summary", "saas product strategy", "illustrated book curation"],
+      "avoid_for": ["botanical fieldwork", "heritage craftsmanship"],
+      "keywords": ["极简", "瑞士", "排版", "产品", "设计规范", "路线图", "saas", "创业", "融资", "路演", "绘本", "minimal", "swiss", "roadmap"]
+    },
+    "data-journalism": {
+      "mood": ["editorial", "investigative", "factual"],
+      "tone": "analytical",
+      "formality": "formal",
+      "density": "high",
+      "scheme": "ivory-slate-orange",
+      "best_for": ["economic policy", "empirical survey", "quantitative benchmark", "policy briefing", "market analysis", "urban transit governance"],
+      "avoid_for": ["casual student talk", "specialty coffee tasting"],
+      "keywords": ["经济", "统计", "民调", "问卷", "财政", "政策", "财报", "经济学", "市场", "新能源", "交通", "治理", "journalism", "policy", "survey", "market"]
+    },
+    "medical-clinical": {
+      "mood": ["clinical", "precise", "calm"],
+      "tone": "objective",
+      "formality": "formal",
+      "density": "medium-high",
+      "scheme": "clinical-teal",
+      "best_for": ["medicine", "clinical research", "public health", "biomedical engineering", "patient care", "nutrition management"],
+      "avoid_for": ["cafe culinary tasting", "architecture heritage"],
+      "keywords": ["医学", "临床", "公共卫生", "生物", "基因", "药物", "病理", "医院", "门诊", "糖尿病", "饮食管理", "营养", "中医", "养生", "health", "medical", "clinical", "biomedical"]
+    }
+  }
+}

@@ -12,17 +12,22 @@ dependencies = [
   "pydantic>=2.5,<3",
   "python-pptx>=1.0",
   "httpx>=0.27",
-  "pyalex>=0.18",      # OpenAlex client (MIT), used by stage D
   "pillow>=10",        # verify downloaded images
   "cn2an>=0.5.22",     # Chinese numeral -> Arabic (MIT); wrapped with guards in pptv01.numerals
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Windows PowerPoint COM automation dependency (PSF license)
+windows = ["pywin32>=306; sys_platform == 'win32'"]
+# Read-only PPTX verifier for independent hard gates and tests (never used to write PPTX in Office renderer)
+verify = ["python-pptx>=1.0"]
 # relevance filter scorer (optional; without it the filter runs structural-only and records that)
 rank = ["fastembed>=0.3"]
 # opt-in cross-encoder reranker (needs torch; ~2.2 GB model; NOT the default, see docs/relevance-benchmark.md)
 rerank = ["sentence-transformers>=3", "torch"]
+# pixel-level OCR text-ratio filter (stage D + grading gate; RapidOCR Apache-2.0)
+vision = ["rapidocr-onnxruntime>=1.2"]
 
 [project.scripts]
 pptv01 = "pptv01.cli:main"
@@ -31,9 +36,13 @@ pptv01 = "pptv01.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-pptv01 = ["grading/ppteval_prompts/*"]
+pptv01 = ["grading/ppteval_prompts/*", "theme/library/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
 pythonpath = ["src", "tests"]
+markers = [
+  "windows_com: tests requiring real Microsoft PowerPoint COM on Windows",
+  "vision_model: tests requiring cached CLIP/RapidOCR vision models (skipped when uncached)",
+]
