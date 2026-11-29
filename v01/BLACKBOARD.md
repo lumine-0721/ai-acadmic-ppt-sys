@@ -26,5 +26,7 @@
 - 2026-11-27：宝特可能 11-29 起冻结，原宝特的验收权（含 F7 甲部分）移交 Miu宝；合并顺序和任务书不变。
 - 2026-11-29：lumine 让宝特亲自验收 F7 甲部分（「你来」），宝特已验收通过（5610d54），验收行已擦掉。3 条不阻塞的小问题挪进上方「待派（下轮）」一行。
 - 2026-11-29：**S3 验收通过（宝特）**。合并提交 `124ef8b` 的父提交是 5610d54 和 d60fac8，合并树与干净自动合并完全一致（tree 06a2321）；Codex 的黑板提交是 faca51a。5610d54..faca51a 受保护文件变更 0，3 条小问题涉及的文件未动。Linux clean-env 全量两次均 734 passed / 8 skipped，exit 0；Codex Windows 741 passed / 1 skipped，exit 0。F7 这条栈 S1→S2→S3 全部合完；生产 Bivia 仍默认关闭，live 仍 `not_run: no key`。
+- 2026-11-29：Bivia 生产默认开启（lumine 2026-11-29）。有 A8_API_KEY 即开，PPTV01_BIVIA_JUDGE=0 关闭，没 key 自动 not_run。规则①由『双开关』改为『有 key 默认开』。live 核验（宝特 2947adc，11 次调用）：5/6 与 A7 期望一致，eiffel_year_contradiction 见下条。
+- 定界后 fast 置信下降：eiffel_year_contradiction 原始形式 fast no p=0.9876 → veto；加引文定界和忽略指令后 fast no p=0.9797 < 0.985 → 升级 deep → 弃权 → uncertain（待补充）。方向偏安全，没有误通过。0.985 是在未定界形式上校准的，是否用定界形式重新校准留给下轮由 lumine 定。
 - 冻结中：`feature/v01-office-renderer`、`feature/miu-integration-aux`、`feature/v01-bivia-wiring`（基线，只读参照）。
 - 零合同变更是全队红线：contracts / schema / fixture / benchmark 不动。
