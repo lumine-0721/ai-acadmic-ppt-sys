@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -220,14 +221,25 @@ def test_integration_keenable_before_firecrawl_and_default_unchanged():
 
 
 # ---------------------------------------------------------------------------
-# Rule 1: dual env switch & zero behavior change when disabled
+# Rule 1: default-on with key, explicit off, & zero behavior change without key
 # ---------------------------------------------------------------------------
 def test_bivia_disabled_by_default_and_never_calls_http(monkeypatch, tmp_path):
     monkeypatch.delenv("PPTV01_BIVIA_JUDGE", raising=False)
     monkeypatch.delenv("A8_API_KEY", raising=False)
     assert BiviaJudge.from_env() is None
     assert BiviaJudge.from_env({"PPTV01_BIVIA_JUDGE": "1"}) is None
-    assert BiviaJudge.from_env({"A8_API_KEY": "secret"}) is None
+    assert BiviaJudge.from_env({"PPTV01_BIVIA_JUDGE": "0", "A8_API_KEY": "secret"}) is None
+    judge = BiviaJudge.from_env(
+        {"A8_API_KEY": "secret"},
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(200, json={"value": "yes", "probability": 0.99, "status": "answered"}, request=req)
+        ),
+    )
+    try:
+        assert judge is not None
+    finally:
+        if judge is not None:
+            judge.close()
 
     pp, sp = _c_inputs()
     reqs_off, _ = run_stage_c(pp, sp, FakeClient([GOOD_C]), tmp_path / "c_off")
@@ -629,3 +641,20 @@ def test_runner_fail_open_end_to_end_when_bivia_returns_500(monkeypatch, tmp_pat
         assert st.substeps == {"bivia_judge": "not_run"}
     qa = load_contract(QAReport, run_dir / "qa_report.json")
     assert "bivia_judge: not_run" in qa.diagnostics
+
+
+def test_runner_default_env_without_key_records_bivia_not_run(tmp_path):
+    assert "A8_API_KEY" not in os.environ
+    assert "PPTV01_BIVIA_JUDGE" not in os.environ
+    rep, _ = run_pipeline(
+        "帮我做一个城市热岛效应的 PPT。",
+        tmp_path,
+        FakeClient([GOOD_A, GOOD_B, GOOD_C, GOOD_TH]),
+        run_id="bivia-default-nokey",
+        render_fn=_test_render,
+    )
+    assert rep.overall in (RunOverall.complete, RunOverall.complete_with_placeholders)
+    assert rep.tool_config["bivia_judge"] == {"enabled": False, "status": "not_run"}
+    for stage_code in ("C", "E", "H"):
+        st = next(s for s in rep.stages if s.stage == stage_code)
+        assert st.substeps == {}

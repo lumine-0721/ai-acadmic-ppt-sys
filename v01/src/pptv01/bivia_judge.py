@@ -1,7 +1,9 @@
-"""Opt-in veto gate using Articul8 Bivia /boolean endpoint.
+"""Default-on (when keyed) veto gate using Articul8 Bivia /boolean endpoint.
 
-This module provides an opt-in boolean judgment capability.  It is disabled by
-default (ENV_FLAG must be set and ENV_KEY must be non-empty).  Any failure is
+This module provides a boolean judgment capability.  When ``A8_API_KEY`` is set,
+it is enabled by default unless explicitly disabled via ``PPTV01_BIVIA_JUDGE=0``
+(or ``off``/``false``/``no``); when ``A8_API_KEY`` is missing or empty, it stays
+disabled and records ``not_run`` without error.  Any runtime failure is
 fail-open: the pipeline never aborts because of this judge.
 
 Evidence is truncated upstream (E references: 1500 characters; H references: 1200;
@@ -124,15 +126,28 @@ class CascadeUsage:
 # Helpers
 # ---------------------------------------------------------------------------
 
-def bivia_enabled(env: Mapping[str, str]) -> bool:
-    """Return True when the gate is explicitly enabled and an API key is present.
+_ENABLE_VALUES: Final = frozenset({"", "1", "on", "true", "yes"})
+_DISABLE_VALUES: Final = frozenset({"0", "off", "false", "no"})
 
-    The flag must be one of "1" or "on" (case-insensitive) and the key must be
-    non-empty after stripping whitespace.
+
+def bivia_enabled(env: Mapping[str, str]) -> bool:
+    """Return True when an API key is present and the gate is not disabled.
+
+    Enabled by default when ``A8_API_KEY`` is non-empty and
+    ``PPTV01_BIVIA_JUDGE`` is unset, empty, or one of ``1``/``on``/``true``/``yes``
+    (case-insensitive).  Setting ``PPTV01_BIVIA_JUDGE`` to
+    ``0``/``off``/``false``/``no`` disables it.  Unrecognized flag values
+    disable the gate and emit a warning containing only the raw flag value.
     """
-    flag = env.get(ENV_FLAG, "").strip().lower()
+    raw_flag = env.get(ENV_FLAG, "")
+    flag = raw_flag.strip().lower()
+    if flag in _DISABLE_VALUES:
+        return False
+    if flag not in _ENABLE_VALUES:
+        _LOG.warning("unrecognized %s=%r; disabling Bivia judge", ENV_FLAG, raw_flag)
+        return False
     key = env.get(ENV_KEY, "").strip()
-    return flag in ("1", "on") and bool(key)
+    return bool(key)
 
 
 _MIME_BY_SUFFIX = {

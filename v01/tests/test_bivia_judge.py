@@ -1,6 +1,8 @@
 import json
+import logging
 
 import httpx
+import pytest
 
 import pptv01.bivia_judge as bj
 from pptv01.bivia_judge import BiviaJudge, bivia_enabled
@@ -19,10 +21,65 @@ def test_disabled_without_flag_or_key():
     assert BiviaJudge.from_env({}) is None
     # flag but no key
     assert BiviaJudge.from_env({"PPTV01_BIVIA_JUDGE": "1"}) is None
-    # key but no flag
-    assert BiviaJudge.from_env({"A8_API_KEY": "k"}) is None
+    # key without flag -> enabled by default
+    judge = BiviaJudge.from_env(
+        {"A8_API_KEY": "k"},
+        transport=httpx.MockTransport(_handler({"value": "yes", "probability": 0.99})),
+    )
+    try:
+        assert judge is not None
+    finally:
+        if judge is not None:
+            judge.close()
     assert bivia_enabled({}) is False
     assert bivia_enabled({"PPTV01_BIVIA_JUDGE": "1", "A8_API_KEY": ""}) is False
+    assert bivia_enabled({"A8_API_KEY": "k"}) is True
+
+
+@pytest.mark.parametrize("flag", ["0", "off", "false", "no", "OFF"])
+def test_bivia_flag_explicit_disable_with_key(flag):
+    env = {"PPTV01_BIVIA_JUDGE": flag, "A8_API_KEY": "k"}
+    assert bivia_enabled(env) is False
+    assert BiviaJudge.from_env(env) is None
+
+
+@pytest.mark.parametrize("flag", [None, "", "1", "on", "true", "yes", "YES"])
+def test_bivia_flag_default_or_explicit_enable_with_key(flag):
+    env = {"A8_API_KEY": "k"}
+    if flag is not None:
+        env["PPTV01_BIVIA_JUDGE"] = flag
+    assert bivia_enabled(env) is True
+    judge = BiviaJudge.from_env(
+        env,
+        transport=httpx.MockTransport(_handler({"value": "yes", "probability": 0.99})),
+    )
+    try:
+        assert judge is not None
+    finally:
+        if judge is not None:
+            judge.close()
+
+
+@pytest.mark.parametrize("flag", [None, "", "1", "on", "true", "yes"])
+def test_bivia_flag_without_key_always_disabled(flag):
+    env = {} if flag is None else {"PPTV01_BIVIA_JUDGE": flag}
+    assert bivia_enabled(env) is False
+    assert BiviaJudge.from_env(env) is None
+    env_blank_key = {**env, "A8_API_KEY": "   "}
+    assert bivia_enabled(env_blank_key) is False
+    assert BiviaJudge.from_env(env_blank_key) is None
+
+
+@pytest.mark.parametrize("flag", ["maybe", "2", "enabled"])
+def test_bivia_invalid_flag_disables_and_warns_without_key(flag, caplog):
+    secret = "a8-secret-key-must-never-leak-777"
+    caplog.set_level(logging.WARNING, logger=bj.__name__)
+    env = {"PPTV01_BIVIA_JUDGE": flag, "A8_API_KEY": secret}
+    assert BiviaJudge.from_env(env) is None
+    warnings = [r.getMessage() for r in caplog.records if r.name == bj.__name__ and r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert flag in warnings[0]
+    assert secret not in warnings[0]
 
 
 def test_threshold_default_and_env_override():

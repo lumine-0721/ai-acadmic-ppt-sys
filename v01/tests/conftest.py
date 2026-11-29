@@ -126,6 +126,8 @@ def _clean_env(monkeypatch):
     for k in list(os.environ):
         if k.startswith("PPTV01_"):
             monkeypatch.delenv(k)
+    for k in ("A8_API_KEY", "KEENABLE_API_KEY", "FIRECRAWL_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("PPTV01_RESEARCH", "none")
     monkeypatch.setenv("PPTV01_RELEVANCE", "structural")   # never load an ML model in unit tests
     monkeypatch.setenv("PPTV01_PIXEL_RULES", "off")        # never load CLIP in unrelated unit tests
