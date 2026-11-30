@@ -1,16 +1,18 @@
 # Ported/adapted from zarazhangrui/frontend-slides (MIT): bold-template-pack/selection-index.json.
-"""Topic- and style-driven theme selection over `theme/library/selection-index.json` (R7-3)."""
+"""Model-driven single-step theme selection over `theme/library/selection-index.json` (J2)."""
 
 from __future__ import annotations
 
 import json
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Mapping
 
 from pptv01.contracts import ProductionPlan, SlidePlan
 from pptv01.llm import AgentClient, ChatClient, complete_json
 from pptv01.theme.tokens import DEFAULT_THEME_ID, THEMES, load_selection_index
+
+NO_CLIENT_FALLBACK_RATIONALE = "无模型兜底：固定 academic-default，未做关键词匹配。"
 
 
 @dataclass(frozen=True)
@@ -18,10 +20,36 @@ class ThemeSelection:
     theme_id: str
     rationale: str
     method: str  # "agent" | "llm" | "keyword_fallback" | "explicit"
+    runner_up: str | None = None
+    runner_up_missing: bool = False
 
 
-def _normalize_text(value: str) -> str:
-    return re.sub(r"\s+", " ", (value or "").strip()).casefold()
+_TH_SYSTEM_PROMPT = """\
+你是演示文稿视觉设计总监（阶段 TH：主题选择）。
+根据制作计划中的主题（topic）、目的（purpose）、受众（audience）和风格（style），从给定 8 套主题索引中挑选最契合的一套，同时给出次优备选（runner_up）和简洁理由。
+
+要求：
+1. theme_id 必须是给定 themes 字典里的合法键名之一，且不得违背该主题的 avoid_for 领域约束；
+2. runner_up 必须是给定 themes 字典里的另一个合法键名，且 runner_up != theme_id；
+3. rationale 必须是一到两句清晰的中文（或与题目语言一致）的理由，说明为何匹配受众、风格与主题语境，不能为空；
+4. 只输出一个 JSON 对象，格式为 {"theme_id": "...", "rationale": "...", "runner_up": "..."}，不要 Markdown 或额外解释。
+"""
+
+# Broad domain-category guardrails strictly for rejecting avoid_for anti-picks (never used for selection)
+_AVOID_CATEGORY_PATTERNS: dict[str, re.Pattern[str]] = {
+    "clinical healthcare & medicine": re.compile(r"医学|临床|医院|门诊|糖尿病|病理|公共卫生|clinical|medical|hospital|patient|medicine", re.I),
+    "quantitative finance & economics": re.compile(r"财报|财政|宏观经济|金融|基金|证券|finance|financial|macroeconomic|fiscal|quarterly", re.I),
+    "computing & engineering disciplines": re.compile(r"软件工程|算法|神经网络|大模型|量子计算|区块链|semiconductor|software|algorithm|computing", re.I),
+    "earth & ecological sciences": re.compile(r"生态学|气候科学|湿地|生物多样性|ecology|climate science|wetland|conservation", re.I),
+    "field ecology surveys": re.compile(r"野外生态|生态调查|湿地保护|field ecology|botanical fieldwork", re.I),
+    "culinary & beverage craft": re.compile(r"咖啡|烘焙|餐饮|饮品|茶饮|coffee|espresso|roastery|culinary|cafe", re.I),
+    "fine-arts exhibitions": re.compile(r"美术馆|艺术史|文艺复兴|油画|雕塑|museum exhibition|fine arts|painting|sculpture", re.I),
+    "built-environment & structural history": re.compile(r"建筑史|古迹|遗产建筑|architecture|monument|heritage building", re.I),
+    "cultural heritage studies": re.compile(r"文化遗产|古迹保护|heritage", re.I),
+    "semiconductor hardware": re.compile(r"半导体|芯片|光刻|semiconductor|wafer|chip", re.I),
+    "hospitality & retail": re.compile(r"酒店|餐饮门店|零售门店|hospitality|retail store", re.I),
+    "informal classroom talks": re.compile(r"班会|趣味科普|casual talk|informal", re.I),
+}
 
 
 def _flatten_text(value: Any) -> str:
@@ -32,103 +60,38 @@ def _flatten_text(value: Any) -> str:
     return str(value or "")
 
 
-def _rule_select_theme(
-    production: ProductionPlan,
-    slide_plan: SlidePlan | None = None,
-) -> ThemeSelection:
-    index = load_selection_index()
-    presets: dict[str, Any] = index.get("presets") or {}
-
-    # Topic & style carry higher weight than full transcript/slide plan prose
-    high_signal = _normalize_text(
-        " ".join(
-            [
-                _flatten_text(production.topic),
-                _flatten_text(production.style),
-                _flatten_text(production.purpose),
-                _flatten_text(production.audience),
-            ]
-        )
+def _check_anti_pick(
+    theme_id: str,
+    production: ProductionPlan | None,
+    presets: Mapping[str, Any],
+) -> str | None:
+    if production is None:
+        return None
+    meta = presets.get(theme_id) or {}
+    avoid_list = [str(a).strip().casefold() for a in meta.get("avoid_for", []) if str(a).strip()]
+    if not avoid_list:
+        return None
+    context = " ".join(
+        [
+            _flatten_text(production.topic),
+            _flatten_text(production.purpose),
+            _flatten_text(production.audience),
+            _flatten_text(production.style),
+        ]
     )
-    broad_signal_parts = [
-        _flatten_text(production.content_direction),
-        _flatten_text(production.retrieval_brief),
-        _flatten_text(production.source_utterance),
-    ]
-    if slide_plan is not None:
-        broad_signal_parts.extend(p.title for p in slide_plan.pages)
-        broad_signal_parts.extend(p.visual_intent for p in slide_plan.pages)
-    broad_signal = _normalize_text(" ".join(broad_signal_parts))
-
-    best_tid = DEFAULT_THEME_ID
-    best_score = -1.0
-    best_hits: list[str] = []
-
-    for tid in sorted(THEMES):
-        meta = presets.get(tid) or {}
-        keywords = [str(k).casefold() for k in meta.get("keywords", []) if str(k).strip()]
-        best_for = [str(b).casefold() for b in meta.get("best_for", []) if str(b).strip()]
-        avoid_for = [str(a).casefold() for a in meta.get("avoid_for", []) if str(a).strip()]
-
-        score = 0.0
-        hits: list[str] = []
-
-        for kw in keywords:
-            in_high = kw in high_signal
-            in_broad = kw in broad_signal
-            if in_high:
-                score += 3.0 if len(kw) >= 2 else 1.5
-                hits.append(kw)
-            elif in_broad:
-                score += 1.2 if len(kw) >= 2 else 0.6
-                hits.append(kw)
-
-        for bf in best_for:
-            for tok in re.findall(r"[a-z0-9\u4e00-\u9fff]{2,}", bf):
-                if tok in high_signal:
-                    score += 1.6
-                    hits.append(tok)
-
-        for av in avoid_for:
-            for tok in re.findall(r"[a-z0-9\u4e00-\u9fff]{3,}", av):
-                if tok in high_signal:
-                    score -= 1.0
-
-        # Small baseline so generic unspecialized academic decks cleanly resolve to academic-default
-        if tid == DEFAULT_THEME_ID:
-            score += 0.5
-
-        if score > best_score:
-            best_score = score
-            best_tid = tid
-            # Deduplicate preserving order
-            seen: set[str] = set()
-            best_hits = [h for h in hits if not (h in seen or seen.add(h))]
-
-    chosen_meta = presets.get(best_tid) or {}
-    scheme = chosen_meta.get("scheme") or "balanced"
-    moods = ", ".join(chosen_meta.get("mood") or [chosen_meta.get("tone") or "structured"])
-    cue_txt = "、".join(best_hits[:6]) if best_hits else "通用学术结构与平衡风格"
-    tokens = THEMES[best_tid]
-    rationale = (
-        f"关键词兜底：匹配主题 `{best_tid}`（配色 {scheme} / 调性 {moods} / 字体 {tokens.title_font}+{tokens.font_family}），"
-        f"依据：topic=`{production.topic}`、style=`{production.style}` 命中关键词 [{cue_txt}]。"
-    )
-    return ThemeSelection(theme_id=best_tid, rationale=rationale, method="keyword_fallback")
+    for cat in avoid_list:
+        pat = _AVOID_CATEGORY_PATTERNS.get(cat)
+        if pat is not None and pat.search(context):
+            return cat
+    return None
 
 
-_TH_SYSTEM_PROMPT = """\
-你是演示文稿视觉设计总监（阶段 TH：主题选择）。
-根据制作计划中的主题（topic）、目的（purpose）、受众（audience）和风格（style），从给定 8 套主题索引中挑选最契合的一套，并用一到两句话说明理由。
-
-要求：
-1. theme_id 必须是给定 themes 字典里的合法键名之一；
-2. rationale 必须是一到两句清晰的中文（或与题目语言一致）的理由，说明为何匹配受众、风格与主题语境，不能为空；
-3. 只输出一个 JSON 对象，格式为 {"theme_id": "...", "rationale": "..."}，不要 Markdown 或额外解释。
-"""
-
-
-def _parse_theme_choice(raw: Any) -> tuple[str, str]:
+def _parse_theme_choice(
+    raw: Any,
+    *,
+    production: ProductionPlan | None = None,
+    presets: Mapping[str, Any] | None = None,
+) -> tuple[str, str, str | None, bool]:
     if not isinstance(raw, dict):
         raise ValueError("theme selection output must be a JSON object")
     cand = str(raw.get("theme_id") or "").strip()
@@ -137,7 +100,29 @@ def _parse_theme_choice(raw: Any) -> tuple[str, str]:
         raise ValueError(f"unknown theme_id {cand!r}; must be one of {sorted(THEMES)}")
     if not rat:
         raise ValueError("rationale must be a non-empty 1-2 sentence explanation")
-    return cand, rat
+
+    anti_hit = _check_anti_pick(cand, production, presets or {})
+    if anti_hit is not None:
+        raise ValueError(
+            f"anti-pick violation: theme {cand!r} lists {anti_hit!r} in avoid_for; choose a domain-appropriate theme"
+        )
+
+    # Baote 2026-11-30 patch (Option A enhanced):
+    # - When runner_up is provided, strictly validate it is in THEMES and != theme_id (retry on violation).
+    # - When runner_up is absent (e.g. legacy frozen smoke TH_response_1.json), allow through and record
+    #   runner_up_missing=True without fabricating a runner_up in rationale.
+    if "runner_up" in raw and raw.get("runner_up") is not None:
+        ru_raw = raw.get("runner_up")
+        if not isinstance(ru_raw, str) or not ru_raw.strip():
+            raise ValueError("runner_up, when present, must be a non-empty theme_id string")
+        ru = ru_raw.strip()
+        if ru not in THEMES:
+            raise ValueError(f"unknown runner_up {ru!r}; must be one of {sorted(THEMES)}")
+        if ru == cand:
+            raise ValueError(f"runner_up {ru!r} must differ from selected theme_id {cand!r}")
+        return cand, rat, ru, False
+
+    return cand, rat, None, True
 
 
 def select_theme(
@@ -146,14 +131,22 @@ def select_theme(
     *,
     client: ChatClient | Any | None = None,
 ) -> ThemeSelection:
-    """Select an appropriate theme from the 8-theme library using Stage TH (agent/LLM) or keyword fallback.
+    """Select an appropriate theme from the 8-theme library via Stage TH (agent/LLM) or fixed no-client fallback.
 
-    When an active ``client`` is supplied, always runs Stage TH (``TH_request_<n>.json`` / ``TH_response_<n>.json``
-    on AgentClient) with strict validation and NO silent keyword fallback. Keyword matching runs ONLY when
-    ``client is None`` and records ``method='keyword_fallback'``.
+    - When ``client is None``: returns fixed ``academic-default`` with ``method='keyword_fallback'`` (preserving
+      existing PageDesign contract) and honest rationale stating no keyword matching was performed.
+    - When ``client`` is supplied: runs single-step Stage TH requesting ``{theme_id, rationale, runner_up}``,
+      rejecting unknown IDs, ``avoid_for`` anti-picks, and invalid ``runner_up`` values without silent fallback.
     """
+    del slide_plan
     if client is None:
-        return _rule_select_theme(production, slide_plan)
+        return ThemeSelection(
+            theme_id=DEFAULT_THEME_ID,
+            rationale=NO_CLIENT_FALLBACK_RATIONALE,
+            method="keyword_fallback",
+            runner_up=None,
+            runner_up_missing=False,
+        )
 
     index = load_selection_index()
     presets = index.get("presets") or {}
@@ -186,8 +179,18 @@ def select_theme(
     if hasattr(client, "set_stage"):
         client.set_stage("TH")
 
-    res = complete_json(client, messages, _parse_theme_choice)
-    cand, rat = res.value
+    res = complete_json(
+        client,
+        messages,
+        lambda raw: _parse_theme_choice(raw, production=production, presets=presets),
+    )
+    cand, rat, runner_up, runner_up_missing = res.value
     desc = client.describe() if hasattr(client, "describe") else {}
     method = "agent" if (isinstance(client, AgentClient) or desc.get("backend") == "agent") else "llm"
-    return ThemeSelection(theme_id=cand, rationale=rat, method=method)
+    return ThemeSelection(
+        theme_id=cand,
+        rationale=rat,
+        method=method,
+        runner_up=runner_up,
+        runner_up_missing=runner_up_missing,
+    )

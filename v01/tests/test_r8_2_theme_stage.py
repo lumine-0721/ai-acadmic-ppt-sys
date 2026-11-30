@@ -55,18 +55,16 @@ def test_r8_2_selection_index_cleaned_of_business_and_smoke_overfits():
 
 
 def test_r8_2_keyword_fallback_holdout_suite_and_prefix():
+    """J2: client=None no longer runs keyword matching; always returns fixed academic-default honestly."""
     cases = json.loads(HOLDOUT_PATH.read_text(encoding="utf-8"))["cases"]
     assert len(cases) >= 10
     for case in cases:
         plan = _make_plan(case)
         sel = select_theme(plan, client=None)
         assert sel.method == "keyword_fallback"
-        assert sel.rationale.startswith("关键词兜底："), f"{case['id']}: missing fallback prefix in {sel.rationale!r}"
-        assert sel.theme_id not in case["forbidden_themes"], (
-            f"{case['id']} ({case['topic']}) landed on forbidden theme {sel.theme_id}: {sel.rationale}"
-        )
-        assert sel.theme_id in case["expected_themes"], (
-            f"{case['id']} ({case['topic']}) landed on {sel.theme_id}, expected one of {case['expected_themes']}"
+        assert sel.theme_id == "academic-default"
+        assert sel.rationale.startswith("无模型兜底：固定 academic-default，未做关键词匹配"), (
+            f"{case['id']}: missing honest fallback prefix in {sel.rationale!r}"
         )
 
 

@@ -150,7 +150,8 @@ def test_r7_3_smoke_four_tasks_select_at_least_three_distinct_themes_with_ration
         by_gate = {r.gate: r for r in rep.results}
         assert by_gate["fill_rate"].status == "pass", by_gate["fill_rate"].detail
 
-    assert len(set(picked.values())) >= 3, f"expected >= 3 distinct themes across smoke4, got {picked}"
+    # J2: client=None uses fixed academic-default without keyword scoring
+    assert set(picked.values()) == {"academic-default"}, f"expected fixed academic-default on client=None, got {picked}"
 
 
 def test_r7_3_doctor_theme_font_probe_detects_missing_and_reports_fallback():
@@ -179,9 +180,9 @@ def test_r7_3_llm_selector_falls_back_cleanly_on_invalid_output():
         select_theme(pp, sp, client=bad_client)
 
     fallback = select_theme(pp, sp, client=None)
-    assert fallback.theme_id in THEMES
+    assert fallback.theme_id == "academic-default"
     assert fallback.method == "keyword_fallback"
-    assert fallback.rationale.startswith("关键词兜底：")
+    assert fallback.rationale.startswith("无模型兜底：固定 academic-default，未做关键词匹配")
 
 
 @pytest.mark.parametrize(
