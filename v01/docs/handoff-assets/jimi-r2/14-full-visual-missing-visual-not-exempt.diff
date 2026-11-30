@@ -1,0 +1,13 @@
+--- a/v01/src/pptv01/h_qa/occupancy.py	2026-11-30 15:24:46.283308515 +0800
++++ b/v01/src/pptv01/h_qa/occupancy.py	2026-11-30 15:24:46.283308515 +0800
+@@ -78,6 +78,10 @@
+                 for el in page.elements
+                 if el.kind in (ElementKind.title, ElementKind.body, ElementKind.bullet)
+             )
++            # Required visual slots (e.g. full_visual.chart min_items=1) must actually be present.
++            # visual_slots is a @property returning a tuple, not a method.
++            if any(s.min_items >= 1 for s in spec.visual_slots) and not has_real_visual:
++                return "content", False, ""
+             # Cover with multi-line bullets or content exceeding declared max is NOT exempt (R8-3)
+             if raw_lid == "cover" and (bullet_els or body_point_lines > max(spec.max_total_items(), 1)):
+                 return "content", False, ""

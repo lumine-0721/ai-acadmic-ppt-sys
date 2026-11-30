@@ -27,6 +27,15 @@
 
 ## R0：第 1 包验收缺陷（宝特已拍板，照做）
 
+**现成补丁和锁定测试**（已在 ccecd60 上验过红 / 绿，放在 pipeline 分支 `v01/docs/handoff-assets/jimi-r2/`，用 `git show origin/feature/v01-pipeline:v01/docs/handoff-assets/jimi-r2/<文件> > /tmp/<文件>` 取，再 `git apply`）：
+
+- `01…` `02…` `04…` `06…` `09…` `11…`（R1 六个 bug）、`13-diversity-undertarget-restores-fail.diff`（R0-1）、`14-full-visual-missing-visual-not-exempt.diff`（R0-2 ①）、`15-pie-only-when-sum-near-100.diff`（R0-4）、`16-chart-nonnumeric-values-do-not-crash.diff`（R1-7）、`18-theme-runner-up-anti-pick.diff`（R1-8）。按这个顺序在 ccecd60 上全部 `git apply` 干净。
+- 不给你的：03 / 05 / 10 / 17（Codex 区域）、07 / 08 / 12（`textcheck` / `numerals`，谁都不动）。
+- `test_cap_jimi_r2_rulings.py`：裁定锁定测试（8 个），**原样**放到 `v01/tests/test_cap_jimi_r2_rulings.py`，一个字节都不许改（GOAL 校验 sha256）。
+- 补丁 13 的要点（防你手改走样）：`n >= 4` 时 `distinct < base_required` → 只有 `0 < max_realizable < base_required` **且** `distinct >= max_realizable`（已用满资格允许的全部版式）才给 warning（文案带 `realizable eligible`）；其余一律 fail，需要数 `min(base_required, max_realizable)`。相邻重复仍只警告。
+- 全部打上后，Linux 全量正好 4 条旧测试红（见 R0-6），其他全绿——这 4 条是真问题，不是测试写错。
+
+
 1. **版式多样性口径回到原任务书**（`grading/gates.py` 约 582–616 行，ccecd60）：
    - 现状：有 `slide_plan.json` 且版式种类 ≥2 但少于 `min(5, n)`（受可实现上限约束）时只给 warning。正式跑次总有 `slide_plan.json`，所以实际上从不 fail。
    - **拍板**：种类不足 `min(base_required, max_realizable)` **一律 fail**；只有「相邻两页同版式」保持 warning-only（第 1 包任务书原文）。删掉「有 sp 且 ≥2 种就 warn」那一支。
@@ -45,7 +54,19 @@
    - 新增测试 `test_r2_pie_requires_sum_near_100`：「标题含占比、数值 120/95/88」→ 不是 pie / doughnut；「40/28/18/14」→ pie 或 doughnut；「33/33/33」（总和 99）→ pie 或 doughnut；「50/30/15」（总和 95）→ 不是 pie。
 5. **第 1 包回执和 SOURCES 对不上**：回执里列了 `zarazhangrui/frontend-slides`（MIT），`SOURCES.md` 里没有。要么补进 `SOURCES.md`（带 commit、协议、搬了什么），要么在新回执里说明那条是误写。
 
-## R1：6 个已复核的 bug（都在你的区域，已在 ccecd60 上验证过红/绿）
+6. **Stage F 真把版式选多样（不许放松门禁）**：打上补丁 13 后这 4 条红——
+   - `tests/test_round4_layout_diversity.py::test_r5_3_multi_visual_five_slide_deck_places_all_ten_visuals_and_passes_gate`（Stage F 出了 `cover` + `media_text`×4，只有 2 种，资格上限 4）
+   - `tests/test_r6_3_layout_eligibility.py::test_r6_3_smoke5_replay_passes_fill_rate_and_all_gates[T12]` / `[T26]` / `[T02]`（7–8 页只有 3 种，要 ≥4）
+   - **拍板**：改 `f_layout/select.py`（必要时 `f_layout/stage.py`），让 Stage F 在资格允许时真选出不同版式；这 4 条测试的函数体和 `tests/fixtures/r6_theme_snapshot/` **一字不动**，门禁不许回退成 warning，也不许改 `max_realizable_distinct_layouts` 让上限变小来蒙混。
+   - 同时修复审查 19 / 25 已交叉确认的 `select.py` 问题（ccecd60 行号）：
+     - ① 规则兜底 `rule_select_layouts`（约 340–366）产出的 choices **从不过** `validate_ls_response`：`statement` 单要点时 items 槽为空列表（约 246）、prose 槽零要点回退成标题（约 251，可能超 `max_chars`）。改成兜底结果也走同一个校验器；不合格就换下一个合格版式，不许带病产出。
+     - ② `concise` 在 LLM 路径是空操作：payload 传了（约 574），system prompt（约 45–63）没解释、validator 也不用。要么在 prompt 写清含义并在 validator 里按同一预算硬查，要么删掉这个字段——不许留一个模型看不懂的开关。
+     - ③ `page_role` 和版式没有硬校验：`role=cover` 选 `bullets` 能过。validator 加 role→可选版式的硬查（至少 cover→`cover`、section→`section`；summary / quote_statement 只能落到 statement 一类或你在目录里声明的允许集）。
+     - 顺手（不单列 GOAL）：prompt 第 3 步写「≤2 条」而代码是 `len(pts) <= 1`、第 7 步 statement 不查字数（约 295–297 / 326）——把 prompt 和代码改成同一口径；`zip(pages, real_visuals_per_page)`（约 392 / 550）加长度断言。
+   - 多样性的做法自己定（例如：规则路径在多个合格版式之间按「和上一页不同、全 deck 尚未用过」优先排序；LLM 路径把 deck 级多样性要求写进 prompt，并在 validator 里对「资格允许却低于目标」报错重问一次）。
+   - 新增测试（放 `tests/test_cap_jimi_r2_fixes.py`）：`test_r2_ls_rule_fallback_is_validated`、`test_r2_ls_cover_role_requires_cover_layout`、`test_r2_ls_concise_is_enforced_or_removed`。
+
+## R1：8 个已复核的 bug + 3 个测试缺口（都在你的区域，已在 ccecd60 上验证过红/绿）
 
 每条都要先写测试看它红，再修到绿；测试统一放 `tests/test_cap_jimi_r2_patches.py`，函数名照下面写。
 
@@ -55,6 +76,12 @@
 4. **主题图表配色把背景色塞进系列**（`theme/tokens.py`，调用 `_complete_graph_colors(seeds, data.get("background"), count=10)`，约 294 行）：补色种子改用 `data["primary"]`。测试 `test_r2_theme_graph_series_excludes_background`：全部主题的 `graph_colors` 都不含 `background`、都含 `primary`、每色对背景对比度 > 1.2。
 5. **门禁在 `deck_ops.json` 损坏时静默改用 page_design 或白名单**（`grading/gates.py` `_load_declared_structural_names` 两处 `except Exception: pass`）：改为抛专门的 `DeclaredStructuralLoadError`，`no_fabricated_visuals` 门禁据此判 fail，detail 含 `deck_ops.json invalid/unreadable`。测试 `test_r2_corrupt_deck_ops_fails_no_fabricated` 和 `test_r2_corrupt_deck_ops_without_page_design_no_fallback_whitelist`。和 R0-1 改的是同一文件，注意别互相覆盖。
 6. **COM 测量吞掉 BoundHeight 失败**（`renderers/powerpoint_com/measure.py` `measure_presentation`，形状循环里 `except Exception: continue`）：BoundHeight / BoundWidth / HasTextFrame 读取失败改为抛 `RenderExecutionError("failed to measure shape …")`；字体 / AutoSize 读取失败仍软失败并留下测量记录（`font_name == ""`）。测试 `test_r2_measure_raises_when_boundheight_fails` 和 `test_r2_measure_still_records_shape_when_font_lookup_fails`（用你自己测试文件里的假 COM 对象，不改 `fake_com.py`）。
+7. **图表选型遇到非数字就崩**（`g_build/chart_rules.py` 规则 5，约 134 行 `vals = [float(v) for v in …]`）：`"12%"` / `None` / `""` 直接 `ValueError`。改成逐个 `float()`，失败的跳过（补丁 16）；再与 R0-4 的「合计≈100%」一起判断。测试在裁定锁定文件里：`test_non_numeric_series_values_do_not_crash_chart_selection`。
+8. **`runner_up` 没过禁选检查**（`theme/select.py` 约 120 行）：医疗 deck 能拿 `warm-espresso`（它的 `avoid_for` 写了临床）当 runner_up。对 `runner_up` 也调用 `_check_anti_pick`，命中就 `ValueError("anti-pick violation: runner_up …")` 走重试；两次都命中 → `LLMOutputError`（补丁 18）。测试：`test_j2_runner_up_anti_pick_is_rejected_and_retried`、`test_j2_runner_up_anti_pick_across_both_attempts_raises`（在锁定文件里）。
+9. **三个测试缺口**（审查 14；H3 / H4 和裁定冲突，**不要**照它写）。放 `tests/test_cap_jimi_r2_patches.py`：
+   - `test_r2_owid_search_404_recorded_as_no_results`：OWID 搜索 404 时 `d_retrieve/stage.py` 约 1034 行记 `SourceCall(status="no_results")`，这条路径没有测试。MockTransport 对 `ourworldindata.org/api/search` 返回 404 → 调用记录 `status == "no_results"`、需求记 missing、**不产出任何数据集**。
+   - `test_r2_occ_cover_with_bullets_not_exempt`：`layout_id="cover"` 带非空 bullet → `infer_page_role` 返回 `("content", False, "")`。
+   - `test_r2_occ_breathing_over_declared_max_not_exempt`：`statement` 字数超过该版式 `max_total_content_chars()` → 不豁免。
 
 不在本包：`textcheck.py` / `numerals.py` 的 3 个已知问题（谁都不动，等 lumine 破例）；`bivia_judge.py` 直调 deep 记账（Codex 区域）。
 
@@ -116,7 +143,7 @@
   - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_fixes.py -k "test_r2_diversity_under_target_fails_even_with_slide_plan or test_r2_adjacent_duplicate_is_warning_only"`
   - 预期：`contains:2 passed`
 - **G6** [linux] R0-1：旧测试（b）带上了 slide_plan
-  - 命令：`grep -c 'slide_plan.json' v01/tests/test_round4_layout_diversity.py`
+  - 命令：`b=$(git show $BASE:v01/tests/test_round4_layout_diversity.py | grep -c 'slide_plan.json'); h=$(grep -c 'slide_plan.json' v01/tests/test_round4_layout_diversity.py); echo $((h-b))`
   - 预期：`int>=1`
 - **G7** [linux] R0-2 breathing 豁免：缺图 full_visual 不豁免、statement 带 support 在 max 内豁免
   - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_fixes.py -k "test_r2_full_visual_without_visual_not_exempt or test_r2_statement_with_support_bullets_exempt_within_max"`
@@ -163,10 +190,25 @@
 - **G21** [linux] `layouts.py` 仍不超过 800 行
   - 命令：`wc -l < v01/src/pptv01/f_layout/layouts.py`
   - 预期：`int<=800`
-- **G22** [windows] Windows 清环境全量 pytest exit 0
+- **G22** [linux] 裁定锁定测试原样放入（sha256 一致，换行统一为 LF 后计算）
+  - 命令：`tr -d '\r' < v01/tests/test_cap_jimi_r2_rulings.py | sha256sum`
+  - 预期：`contains:89c798c0d210c716a5a421f6fead0235ccb64f42110d102154d4c73d75b426c5`
+- **G23** [linux] 裁定锁定测试全绿（多样性 fail / 资格上限 warning / full_visual 不豁免 / statement 在 max 内豁免 / 饼图 / 非数字 / runner_up 禁选×2）
+  - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_rulings.py`
+  - 预期：`contains:8 passed`
+- **G24** [linux] R0-6：补丁 13 打上后红的 4 条旧测试转绿（连同 T36 共 5 条）
+  - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider "tests/test_round4_layout_diversity.py::test_r5_3_multi_visual_five_slide_deck_places_all_ten_visuals_and_passes_gate" "tests/test_r6_3_layout_eligibility.py::test_r6_3_smoke5_replay_passes_fill_rate_and_all_gates"`
+  - 预期：`contains:5 passed`
+- **G25** [linux] R0-6：上面 4 条测试和它们的输入一字没动（没靠改测试变绿）
+  - 命令：`git diff --name-only $BASE $HEAD -- v01/tests/test_r6_3_layout_eligibility.py v01/tests/fixtures/r6_theme_snapshot; $PY -c "import ast,os,subprocess as s;f=lambda r:[ast.dump(n) for n in ast.parse(s.check_output(['git','show',r+':v01/tests/test_round4_layout_diversity.py'])).body if getattr(n,'name','')=='test_r5_3_multi_visual_five_slide_deck_places_all_ten_visuals_and_passes_gate'];a=f(os.environ['BASE']);print('' if a and a==f(os.environ['HEAD']) else 'R5_3_CHANGED')"`
+  - 预期：`empty`
+- **G26** [linux] R0-6 `select.py` 三项（兜底过校验、cover 角色硬查、concise）+ R1-9 三个测试缺口
+  - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_fixes.py tests/test_cap_jimi_r2_patches.py -k "test_r2_ls_rule_fallback_is_validated or test_r2_ls_cover_role_requires_cover_layout or test_r2_ls_concise_is_enforced_or_removed or test_r2_owid_search_404_recorded_as_no_results or test_r2_occ_cover_with_bullets_not_exempt or test_r2_occ_breathing_over_declared_max_not_exempt"`
+  - 预期：`contains:6 passed`
+- **G27** [windows] Windows 清环境全量 pytest exit 0
   - 命令：`(lumine 机器) .\.venv\Scripts\python.exe -m pytest -o addopts="" -q`
   - 预期：`exit=0`
-- **G23** [demo] Demo C：重跑 smoke T02 或 T26（agent 答案 + `PPTV01_LAYOUT_SELECT=rule`），讲者备注里有 `[n]` 编号和完整参考文献，最后一页备注有全 deck 参考文献表；附 `citations.json`
+- **G28** [demo] Demo C：重跑 smoke T02 或 T26（agent 答案 + `PPTV01_LAYOUT_SELECT=rule`），讲者备注里有 `[n]` 编号和完整参考文献，最后一页备注有全 deck 参考文献表；附 `citations.json`
   - 命令：`(lumine 机器) 见验收一句话`
   - 预期：`contains:citations.json`
 
@@ -174,6 +216,6 @@
 - 合并任何分支；`textcheck.py` / `numerals.py`；Codex 包；新增「参考文献页」（要动 B）；图标库；`.potx` 母版；密封留出集。
 
 ### 停止规则
-- G1–G21 全部 PASS、G22–G23 由 lumine 在 Windows 上确认 → 本包完成。
+- G1–G26 全部 PASS、G27–G28 由 lumine 在 Windows 上确认 → 本包完成。
 - 任一 `[linux]` FAIL → 退回，只修失败的那条。
 - 同一条连续两轮 FAIL，或第 6 轮还没完 → 停下，找 lumine。

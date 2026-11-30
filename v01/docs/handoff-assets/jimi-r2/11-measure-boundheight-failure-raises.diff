@@ -1,0 +1,17 @@
+diff --git a/v01/src/pptv01/renderers/powerpoint_com/measure.py b/v01/src/pptv01/renderers/powerpoint_com/measure.py
+index 8778dce..192954b 100644
+--- a/v01/src/pptv01/renderers/powerpoint_com/measure.py
++++ b/v01/src/pptv01/renderers/powerpoint_com/measure.py
+@@ -103,8 +103,10 @@ def measure_presentation(
+                                 text_length=len(txt.strip()),
+                             )
+                         )
+-                    except Exception:
+-                        continue
++                    except Exception as e:
++                        raise RenderExecutionError(
++                            f"failed to measure shape {getattr(sh, 'Name', '?')!r} on {pid}: {e}"
++                        ) from e
+         finally:
+             sess.close_presentation(pres)
+ 

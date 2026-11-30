@@ -1,0 +1,40 @@
+--- a/v01/src/pptv01/grading/gates.py	2026-11-30 15:25:02.583237454 +0800
++++ b/v01/src/pptv01/grading/gates.py	2026-11-30 15:25:02.583237454 +0800
+@@ -609,7 +609,10 @@
+                 f"adjacent slides {pages[i - 1].page_id}/{pages[i].page_id} repeat layout_id {layout_ids[i]!r}"
+             )
+ 
+-    # 2. Deck with >= 4 slides targets min(5, n) distinct layouts (warning when >=2 distinct; fail if collapsed to 1)
++    # 2. Deck with >= 4 slides targets min(5, n) distinct layouts.
++    #    Under-target is FAIL unless eligibility caps realizable below the target
++    #    and the deck already uses every realizable layout (honest warning).
++    #    Adjacent duplicates are warning-only (collected above).
+     distinct = sorted(set(layout_ids))
+     if n >= 4:
+         base_required = min(5, n)
+@@ -625,16 +628,18 @@
+                 {LAYOUT_CAPACITY_SPECS[lid].family for lid in elig_ids if lid in LAYOUT_CAPACITY_SPECS}
+             )
+         if len(distinct) < base_required:
+-            if (sp is None) or (len(distinct) < 2 and max_realizable >= 2):
+-                failures.append(
+-                    f"insufficient layout diversity: {len(distinct)} distinct layout(s) across {n} slides "
+-                    f"(need >= {base_required if sp is None else 2}, target {base_required}; got {layout_ids})"
+-                )
+-            else:
++            if 0 < max_realizable < base_required and len(distinct) >= max_realizable:
+                 fam_txt = ", ".join(elig_families) if elig_families else "n/a"
+                 diversity_warnings.append(
+                     f"target {base_required} distinct layouts, got {len(distinct)} "
+-                    f"(realizable eligible: {max_realizable}; families [{fam_txt}]): {', '.join(layout_ids)}"
++                    f"(realizable eligible: {max_realizable}; reason: deck only qualifies for "
++                    f"{len(elig_families)} eligible families [{fam_txt}]): {', '.join(layout_ids)}"
++                )
++            else:
++                req = min(base_required, max_realizable)
++                failures.append(
++                    f"insufficient layout diversity: {len(distinct)} distinct layout(s) across {n} slides "
++                    f"(need >= {req}, target {base_required}; got {layout_ids})"
+                 )
+     diversity_warning = "; ".join(diversity_warnings)
+ 

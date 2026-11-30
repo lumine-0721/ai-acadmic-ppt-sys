@@ -1,0 +1,11 @@
+--- a/v01/src/pptv01/theme/tokens.py
++++ b/v01/src/pptv01/theme/tokens.py
+@@ -293,7 +293,7 @@
+     ]
+     series = _complete_graph_colors(
+         tuple(str(c) for c in seeds),
+-        str(data.get("background", "#FFFFFF")),
++        str(data["primary"]),
+         count=10,
+     )
+     return ThemeTokens(

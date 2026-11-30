@@ -1,0 +1,16 @@
+--- a/v01/src/pptv01/g_build/chart_rules.py	2026-11-30 15:31:25.070578055 +0800
++++ b/v01/src/pptv01/g_build/chart_rules.py	2026-11-30 15:31:25.070578055 +0800
+@@ -131,7 +131,12 @@
+ 
+     # Rule 5: Part-of-whole (single positive series, <= 6 items, sums ~100% or explicit share semantics)
+     if len(series) == 1 and 2 <= len(cats) <= 6:
+-        vals = [float(v) for v in series[0].get("values", [])]
++        vals: list[float] = []
++        for v in series[0].get("values", []):
++            try:
++                vals.append(float(v))
++            except (TypeError, ValueError):
++                continue
+         if vals and all(v > 0 for v in vals):
+             total = sum(vals)
+             near_100 = 95.0 <= total <= 105.0

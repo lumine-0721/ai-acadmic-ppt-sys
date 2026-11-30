@@ -1,0 +1,14 @@
+--- a/v01/src/pptv01/g_pptx/stage.py
++++ b/v01/src/pptv01/g_pptx/stage.py
+@@ -256,7 +256,10 @@
+     for i, node in enumerate(nodes):
+         nx = el.x_in + 0.1 + i * (box_w + gap)
+         if nx + box_w > el.x_in + el.w_in:
+-            break
++            raise DeckGenerationError(
++                f"diagram JSON {data_path} has {n} nodes which cannot fit in the slot "
++                f"({el.w_in:.2f}x{el.h_in:.2f} in); do not silently drop nodes"
++            )
+         sh = slide.shapes.add_shape(
+             MSO_SHAPE.ROUNDED_RECTANGLE, Inches(nx), Inches(y_mid), Inches(box_w), Inches(box_h)
+         )

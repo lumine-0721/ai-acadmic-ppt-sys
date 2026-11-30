@@ -1,0 +1,15 @@
+--- a/v01/src/pptv01/theme/select.py	2026-11-30 15:31:25.078578018 +0800
++++ b/v01/src/pptv01/theme/select.py	2026-11-30 15:31:25.078578018 +0800
+@@ -120,6 +120,12 @@
+             raise ValueError(f"unknown runner_up {ru!r}; must be one of {sorted(THEMES)}")
+         if ru == cand:
+             raise ValueError(f"runner_up {ru!r} must differ from selected theme_id {cand!r}")
++        ru_hit = _check_anti_pick(ru, production, presets or {})
++        if ru_hit is not None:
++            raise ValueError(
++                f"anti-pick violation: runner_up {ru!r} lists {ru_hit!r} in avoid_for; "
++                "choose a domain-appropriate runner_up"
++            )
+         return cand, rat, ru, False
+ 
+     return cand, rat, None, True

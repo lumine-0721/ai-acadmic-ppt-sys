@@ -1,0 +1,12 @@
+--- a/v01/src/pptv01/h_qa/occupancy.py
++++ b/v01/src/pptv01/h_qa/occupancy.py
+@@ -531,7 +531,8 @@
+             max_col_void_in=0.0,
+         )
+ 
+-    void_fail = bool(merged and max_void_in >= VOID_MAX_IN)
++    # An empty content band is the worst underfill (merged==[]), not a pass.
++    void_fail = max_void_in >= VOID_MAX_IN
+     col_void_fail = max_col_void_in >= VOID_MAX_IN
+     passed = (not void_fail) and (not col_void_fail) and cell_res.filled
+     parts: list[str] = []

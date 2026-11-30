@@ -1,0 +1,51 @@
+--- a/v01/src/pptv01/e_mapping/validate.py
++++ b/v01/src/pptv01/e_mapping/validate.py
+@@ -94,6 +94,26 @@
+     return None
+ 
+ 
++
++def _request_id_errors(
++    label: str,
++    asset_id: str | None,
++    request_id: str | None,
++    pool: dict[str, UsableAsset],
++    uir: UserInputRequests | None,
++) -> list[str]:
++    """Reject fabricated or cross-wired request_id even when asset_id is valid."""
++    if not request_id:
++        return []
++    known = {r.request_id for r in (uir.requests if uir else [])}
++    known |= {u.request_id for u in pool.values() if u.request_id}
++    if request_id not in known:
++        return [f"{label}: request_id {request_id!r} does not exist in user requests or the usable pool"]
++    if asset_id and asset_id in pool and pool[asset_id].request_id != request_id:
++        return [f"{label}: request_id {request_id!r} does not belong to asset {asset_id}"]
++    return []
++
++
+ def validate_mapping(
+     mapping: SlideAssetMapping,
+     slide_plan: SlidePlan,
+@@ -124,6 +144,10 @@
+         if m.request_id in open_reqs:
+             problems.append(f"{label}: request {m.request_id} is not provided and MUST NOT be mapped")
+             continue
++        rid_err = _request_id_errors(label, m.asset_id, m.request_id, pool, uir)
++        if rid_err:
++            problems.extend(rid_err)
++            continue
+         k = _ref_key(m.asset_id, m.request_id, pool)
+         if k is None:
+             problems.append(f"{label}: asset/request is not in the usable asset pool")
+@@ -146,6 +170,10 @@
+         if u.asset_id in missing_ids:
+             problems.append(f"{label}: missing asset should not be in unused_assets (it was never acquired)")
+             continue
++        rid_err = _request_id_errors(label, u.asset_id, u.request_id, pool, uir)
++        if rid_err:
++            problems.extend(rid_err)
++            continue
+         k = _ref_key(u.asset_id, u.request_id, pool)
+         if k is None:
+             problems.append(f"{label}: not in the usable asset pool")
