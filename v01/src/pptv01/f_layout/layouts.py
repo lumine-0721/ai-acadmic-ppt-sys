@@ -604,7 +604,7 @@ def compile_layout(
             band_start = min(ref_box.y_in, 1.50)
             free_band = max(1.2, bottom_limit - band_start)
             avail_card_max = max(1.2, min(ref_box.h_in, free_band))
-            row_h = round(min(avail_card_max, max(max_card_h, min(2.92, max_card_h + 0.70) if free_band >= 4.20 else max_card_h)), 3)
+            row_h = round(min(avail_card_max, max(max_card_h, min(2.92, max_card_h + 0.85) if free_band >= 4.20 else max_card_h)), 3)
             row_y = round(band_start + min(1.18, max(0.0, (free_band - row_h) * 0.50)), 3) if group_data[0][0].anchor == "upper_middle" else round(ref_box.y_in, 3)
 
             for g_idx, (sl, h_txt, b_txt, h_pt, b_pt) in enumerate(group_data, 1):
