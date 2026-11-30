@@ -502,7 +502,20 @@ def build_deck_citations(
 
     ordered_keys: list[str] = []
     meta_by_key: dict[str, tuple[str, str | None, str | None, dict[str, Any]]] = {}
+    canonical_by_locator: dict[str, str] = {}
     per_page_keys: dict[str, list[str]] = {}
+
+    def _locator_fingerprint(csl_item: Mapping[str, Any]) -> str:
+        doi = str(csl_item.get("DOI") or "").strip().lower()
+        if doi:
+            doi = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", doi)
+            return f"doi:{doi}"
+        url = str(csl_item.get("URL") or "").strip().lower().rstrip("/")
+        if url:
+            if "doi.org/" in url:
+                return "doi:" + url.split("doi.org/", 1)[1]
+            return f"url:{url}"
+        return ""
 
     def _register(
         page_id: str,
@@ -512,11 +525,20 @@ def build_deck_citations(
         source_ref: str | None,
         csl_item: dict[str, Any],
     ) -> None:
+        fp = _locator_fingerprint(csl_item)
+        if fp and fp in canonical_by_locator:
+            canon_key = canonical_by_locator[fp]
+            page_list = per_page_keys.setdefault(page_id, [])
+            if canon_key not in page_list:
+                page_list.append(canon_key)
+            return
         if key not in meta_by_key:
             ordered_keys.append(key)
             item_copy = dict(csl_item)
             item_copy["id"] = key
             meta_by_key[key] = (source_type, asset_id, source_ref, item_copy)
+            if fp:
+                canonical_by_locator[fp] = key
         page_list = per_page_keys.setdefault(page_id, [])
         if key not in page_list:
             page_list.append(key)

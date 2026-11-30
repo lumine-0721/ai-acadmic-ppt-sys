@@ -567,10 +567,9 @@ def _candidate_layouts_for_rule_page(
         cands.append("three_card")
     elif len(groups) == 4 and "four_card" not in cands:
         cands.append("four_card")
-    if len(groups) not in (2, 3, 4) and not is_ordered_step_groups(groups):
-        for alt in ("bullets", "statement"):
-            if alt not in cands:
-                cands.append(alt)
+    for alt in ("bullets", "statement"):
+        if alt not in cands:
+            cands.append(alt)
     return cands
 
 
@@ -655,10 +654,19 @@ def _validate_single_page_item(
         and role is PageRole.content
     ):
         want_lid = {2: "two_column", 3: "three_card", 4: "four_card"}[n_groups]
-        errors.append(
-            f"{pid}: content page has {n_groups} semantic groups without a bound visual; "
-            f"must select group_count={n_groups} layout (suggested alternative: [{want_lid!r}])"
-        )
+        want_spec = cat.get(want_lid)
+        group_layout_feasible = True
+        if want_spec is not None:
+            for g_obj, g_sl in zip(groups, want_spec.group_slots):
+                g_chars = len(g_obj.heading.strip()) + sum(len(p.strip()) for p in g_obj.points if p.strip())
+                if g_chars < g_sl.min_chars:
+                    group_layout_feasible = False
+                    break
+        if group_layout_feasible:
+            errors.append(
+                f"{pid}: content page has {n_groups} semantic groups without a bound visual; "
+                f"must select group_count={n_groups} layout (suggested alternative: [{want_lid!r}])"
+            )
 
     smap = item.get("slot_map")
     if not isinstance(smap, Mapping):
