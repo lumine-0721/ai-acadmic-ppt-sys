@@ -19,14 +19,14 @@
       "required": true,
       "font_size_pt": 34.0,
       "min_chars": 2,
-      "ideal_chars": 15,
-      "max_chars": 28,
+      "ideal_chars": 12,
+      "max_chars": 22,
       "min_items": 1,
       "max_items": 1,
       "box": {
         "x_in": 0.85,
         "y_in": 1.9,
-        "w_in": 7.2,
+        "w_in": 5.85,
         "h_in": 1.8
       },
       "anchor": "upper_middle",
@@ -38,14 +38,14 @@
       "required": false,
       "font_size_pt": 18.0,
       "min_chars": 0,
-      "ideal_chars": 45,
-      "max_chars": 81,
+      "ideal_chars": 36,
+      "max_chars": 66,
       "min_items": 0,
       "max_items": 1,
       "box": {
         "x_in": 0.85,
         "y_in": 3.95,
-        "w_in": 7.2,
+        "w_in": 5.85,
         "h_in": 1.25
       },
       "anchor": "top",
@@ -62,10 +62,10 @@
       "min_items": 0,
       "max_items": 1,
       "box": {
-        "x_in": 8.35,
-        "y_in": 1.6,
-        "w_in": 4.3,
-        "h_in": 4.2
+        "x_in": 7.0,
+        "y_in": 1.35,
+        "w_in": 5.68,
+        "h_in": 4.8
       },
       "anchor": "upper_middle",
       "description": "Optional real cover image when bound"

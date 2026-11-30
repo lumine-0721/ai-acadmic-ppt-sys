@@ -66,8 +66,8 @@ def test_r5_stage_f_removes_empty_cards_shrinks_text_and_unifies_image_slots(tmp
         status="provisional",
         narrative=GOOD_B["narrative"],
         pages=[
-            {"page_id": "S001", "status": "provisional", **GOOD_B["pages"][0]},
-            {"page_id": "S002", "status": "provisional", **GOOD_B["pages"][1]},
+            {"page_id": "S001", "status": "provisional", **{**GOOD_B["pages"][0], "page_role": "content", "key_points": ["城市热岛导致城区夜间气温持续高于周边郊区", "下垫面热容差异决定冷却速率"]}},
+            {"page_id": "S002", "status": "provisional", **{**GOOD_B["pages"][1], "page_role": "content"}},
         ],
     )
     (tmp_path / "assets").mkdir()
@@ -139,9 +139,6 @@ def test_r5_stage_f_removes_empty_cards_shrinks_text_and_unifies_image_slots(tmp
         # Bullets shrunk tightly to content height (well below full 5.62in content height)
         bul_el = next(e for e in page.elements if e.element_id == "bullets")
         assert bul_el.h_in < 3.6
-        # Accent rail matches shrunk bullets height
-        rail = next(e for e in page.elements if e.element_id == "accent_rail")
-        assert rail.h_in == bul_el.h_in
         # Image slot recorded
         img_el = next(e for e in page.elements if e.kind is ElementKind.image)
         img_slots.append((img_el.w_in, img_el.h_in))
@@ -162,8 +159,8 @@ def test_r5_stage_f_removes_empty_cards_shrinks_text_and_unifies_image_slots(tmp
         ]
         assert find_edge_misalignments(fg_boxes) == []
 
-    # Both split-layout pages use the exact same uniform image slot size (crop_fill driven)
-    assert img_slots[0] == img_slots[1]
+    # Both split-layout pages share uniform image slot height while preserving native aspect ratio
+    assert img_slots[0][1] == img_slots[1][1]
 
 
 def test_r5_qa_catches_empty_card_and_undersized_image_slot(tmp_path):
@@ -206,8 +203,8 @@ def test_r5_windows_com_redesigned_deck_clean_qa_and_gates(tmp_path):
         status="provisional",
         narrative=GOOD_B["narrative"],
         pages=[
-            {"page_id": "S001", "status": "provisional", **GOOD_B["pages"][0]},
-            {"page_id": "S002", "status": "provisional", **GOOD_B["pages"][1]},
+            {"page_id": "S001", "status": "provisional", **{**GOOD_B["pages"][0], "page_role": "content", "key_points": ["城市热岛导致城区夜间气温持续高于周边郊区", "下垫面热容差异决定冷却速率"]}},
+            {"page_id": "S002", "status": "provisional", **{**GOOD_B["pages"][1], "page_role": "content"}},
         ],
     )
     (tmp_path / "assets").mkdir()

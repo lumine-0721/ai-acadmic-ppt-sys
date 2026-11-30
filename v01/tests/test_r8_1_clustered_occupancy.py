@@ -228,6 +228,6 @@ def test_r8_1_aligned_three_card_rich_passes_and_ultra_sparse_swaps_layout():
         status="provisional",
     )
     elig = eligible_layouts_for_page(p_sparse, 2, 5, [], [])
-    assert "three-card" not in elig
-    assert "two-content" not in elig
-    assert "single-column" in elig or "hero-statement" in elig
+    assert "three_card" not in elig
+    assert "two_column" not in elig
+    assert "bullets" in elig or "statement" in elig

@@ -42,8 +42,16 @@ ROLE_EXEMPT_REASONS: dict[str, str] = {
 
 
 def infer_page_role(page: PageDesignEntry) -> tuple[str, bool, str]:
-    """Infer occupancy page role from actual elements/content (never exempt bullet-bearing content by layout_id)."""
-    lid = normalize_layout_id(page.layout_id or page.layout_name or "")
+    """Infer occupancy page role from actual elements/content (never exempt bullet-bearing content by layout_id).
+
+    Adds the single J1c catalog exemption: when the raw ``layout_id`` is a catalog layout with
+    ``rhythm == "breathing"`` AND actual rendered content does not exceed the layout's declared
+    max chars/items (ppt-master / SlideSpeak breathing definition), exempt and record the reason.
+    """
+    from pptv01.f_layout.catalog import CATALOG_LAYOUT_IDS, load_catalog
+
+    raw_lid = (page.layout_id or page.layout_name or "").strip().lower()
+    lid = normalize_layout_id(raw_lid)
     bullet_els = [
         el
         for el in page.elements
@@ -62,14 +70,30 @@ def infer_page_role(page: PageDesignEntry) -> tuple[str, bool, str]:
         for el in page.elements
     )
 
-    if lid == "cover":
-        if not bullet_els and body_point_lines <= 1 and not has_real_visual:
-            return "cover", True, ROLE_EXEMPT_REASONS["cover"]
+    if raw_lid in CATALOG_LAYOUT_IDS:
+        spec = load_catalog()[raw_lid]
+        if spec.rhythm == "breathing":
+            total_chars = sum(
+                len((el.text or "").strip())
+                for el in page.elements
+                if el.kind in (ElementKind.title, ElementKind.body, ElementKind.bullet)
+            )
+            # Cover with multi-line bullets or content exceeding declared max is NOT exempt (R8-3)
+            if raw_lid == "cover" and (bullet_els or body_point_lines > max(spec.max_total_items(), 1)):
+                return "content", False, ""
+            if total_chars <= spec.max_total_content_chars() and body_point_lines <= max(spec.max_total_items(), 1):
+                return (
+                    spec.id,
+                    True,
+                    f"rhythm=breathing ({spec.id}) within declared max ({total_chars}/{spec.max_total_content_chars()} chars, {body_point_lines}/{spec.max_total_items()} items)",
+                )
         return "content", False, ""
-    if lid == "section" and not bullet_els and body_point_lines <= 1 and not has_real_visual:
+
+    if raw_lid == "section" and not bullet_els and body_point_lines <= 1 and not has_real_visual:
         return "section_divider", True, ROLE_EXEMPT_REASONS["section_divider"]
-    if lid == "quote" and not bullet_els and body_point_lines <= 1 and not has_real_visual:
+    if raw_lid == "quote" and not bullet_els and body_point_lines <= 1 and not has_real_visual:
         return "quote_statement", True, ROLE_EXEMPT_REASONS["quote_statement"]
+
     return "content", False, ""
 
 
@@ -454,7 +478,8 @@ def score_occupancy(
     cell_inputs: Sequence[CellInput] | None = None,
 ) -> PageOccupancyResult:
     """Measure contiguous vertical whitespace, per-column 2D void, and card occupancy inside the slide content band."""
-    lid = normalize_layout_id(page.layout_id or page.layout_name or "")
+    raw_lid = (page.layout_id or page.layout_name or "").strip()
+    lid = raw_lid or "unknown"
     canvas_w = float(page.canvas_width_in or CANVAS_W_IN)
     canvas_h = float(page.canvas_height_in or CANVAS_H_IN)
 

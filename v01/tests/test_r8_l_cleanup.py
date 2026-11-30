@@ -33,32 +33,32 @@ def test_r8_l_every_comparison_accent_bar_has_content_directly_below():
         speaker_notes="这一页只强调一个关键对照结论。因此右侧没有文字时不应画出空的表头装饰栏。",
         visual_intent="对比",
     )
-    els_single = build_layout_elements("comparison", single_pt_page, single_pt_page.key_points, [], [], [], [])
-    bars_single = [el for el in els_single if el.element_id.startswith("accent_col_")]
-    assert [b.element_id for b in bars_single] == ["accent_col_left"]
+    els_single = build_layout_elements("two_column", single_pt_page, single_pt_page.key_points, [], [], [], [])
+    bars_single = [el for el in els_single if el.element_id.startswith("accent_card_")]
+    assert [b.element_id for b in bars_single] == ["accent_card_1"]
     assert all(_has_content_under_bar(b, els_single) for b in bars_single)
 
-    # Case 2: Comparison with 2 visuals under full-width intro bullets (Smoke 7 T02 S006 pattern)
-    vis_page = SlidePage(
+    # Case 2: Two explicit groups emit 2 accent bars, each with real content directly below
+    two_grp_page = SlidePage(
         page_id="S006",
-        title="实景对比",
+        title="双栏实证对比",
         page_role=PageRole.content,
         headline="高绿覆街道与硬化街道在热像分布上呈现鲜明反差。",
-        goal="双图对比",
-        key_points=["两组观测地点位于同一气象观测站相邻辐射圈内"],
-        content_summary="两图并排。",
-        speaker_notes="我们把两张实测照片并排呈现。左侧绿地片区表面温度明显低，右侧硬化道路储热更久。",
-        visual_intent="两张实测图并排对照",
+        goal="双栏对比",
+        key_points=["高绿覆街道夜间冷却快", "硬化街道日间储热显著"],
+        groups=[
+            PointGroup(heading="高绿覆街道", points=["高绿覆街道夜间冷却快"]),
+            PointGroup(heading="硬化街道", points=["硬化街道日间储热显著"]),
+        ],
+        content_summary="双栏对照。",
+        speaker_notes="我们把两组对照观测并排呈现。左侧绿地片区表面温度明显低，右侧硬化道路储热更久。",
+        visual_intent="双栏对照",
     )
-    vis2 = [
-        SlotItem("image", "A001", None, "assets/v1.jpg", "城市公园", width_px=1200, height_px=800),
-        SlotItem("image", "A002", None, "assets/v2.jpg", "中心街道", width_px=1200, height_px=800),
-    ]
-    els_vis = build_layout_elements("comparison", vis_page, vis_page.key_points, vis2, [], [], [])
-    bars_vis = [el for el in els_vis if el.element_id.startswith("accent_col_")]
-    assert len(bars_vis) == 2
-    for b in bars_vis:
-        assert _has_content_under_bar(b, els_vis), f"orphan bar {b.element_id} at y={b.y_in}"
+    els_two = build_layout_elements("two_column", two_grp_page, two_grp_page.key_points, [], [], [], [])
+    bars_two = [el for el in els_two if el.element_id.startswith("accent_card_")]
+    assert len(bars_two) == 2
+    for b in bars_two:
+        assert _has_content_under_bar(b, els_two), f"orphan bar {b.element_id} at y={b.y_in}"
 
 
 def test_r8_l_citations_anchor_at_content_band_bottom_never_mid_canvas():

@@ -185,7 +185,7 @@ def _suggest_alternatives(
     exclude_id: str,
 ) -> list[str]:
     n_groups = len(getattr(page, "groups", ()) or ())
-    role = getattr(page, "page_role", PageRole.content)
+    role = getattr(page, "page_role", None) or PageRole.content
     cands: list[str] = []
     if role is PageRole.cover:
         cands.extend(["cover", "statement"])
@@ -218,6 +218,8 @@ def _default_slot_map_for_layout(
     groups = list(getattr(page, "groups", ()) or ())
     smap: dict[str, Any] = {}
 
+    group_slots = [s for s in spec.slots if s.kind == "group"]
+    n_gslots = len(group_slots)
     group_idx = 0
     for sl in spec.slots:
         if sl.kind == "title":
@@ -232,6 +234,13 @@ def _default_slot_map_for_layout(
             if group_idx < len(groups):
                 g = groups[group_idx]
                 smap[sl.slot_id] = {"heading": g.heading.strip(), "points": [p.strip() for p in g.points if p.strip()][: sl.max_items]}
+            elif not groups and pts and n_gslots > 0:
+                # Partition flat key_points evenly when direct build_layout_elements() caller omitted groups
+                chunk = max(1, (len(pts) + n_gslots - 1) // n_gslots)
+                start = group_idx * chunk
+                slice_pts = pts[start : start + chunk]
+                if slice_pts:
+                    smap[sl.slot_id] = {"heading": "", "points": slice_pts[: sl.max_items]}
             group_idx += 1
         elif sl.kind == "items":
             if spec.id == "statement":
@@ -244,7 +253,9 @@ def _default_slot_map_for_layout(
             elif pts:
                 smap[sl.slot_id] = "；".join(pts[:2])
         elif sl.kind == "line":
-            if pts:
+            if spec.id == "cover" and len(pts) >= 2:
+                smap[sl.slot_id] = pts[:4]
+            elif pts:
                 smap[sl.slot_id] = pts[0]
         elif sl.kind == "stat":
             smap[sl.slot_id] = pts[0] if pts else title_txt
@@ -260,14 +271,14 @@ def _rule_choose_single_page(
     concise: bool = False,
 ) -> tuple[str, str, str]:
     """Deterministic 8-step mapping (pptx-from-layouts rules/visual-types.md) -> (layout_id, reasoning, runner_up)."""
-    role = getattr(page, "page_role", PageRole.content)
+    role = getattr(page, "page_role", None) or PageRole.content
     groups = list(getattr(page, "groups", ()) or ())
     pts = [p.strip() for p in page.key_points if p.strip()]
     has_vis = bool(real_visuals)
     primary_vis_type = getattr(real_visuals[0], "slot_type", "") if has_vis else ""
 
-    # Step 1: Cover
-    if role is PageRole.cover:
+    # Step 1: Cover (explicit role=cover, or slide 0 on legacy fixtures without page_role)
+    if role is PageRole.cover or (idx == 0 and getattr(page, "page_role", None) is None and n_pages >= 3):
         return (
             "cover",
             "规则兜底（步骤1）：page_role=cover 映射至封面版式 cover（次优 section_divider）。",
@@ -541,7 +552,7 @@ def select_deck_layouts_ls(
         pages_payload.append(
             {
                 "page_id": p.page_id,
-                "page_role": getattr(p, "page_role", PageRole.content).value,
+                "page_role": (getattr(p, "page_role", None) or PageRole.content).value,
                 "title": p.title,
                 "headline": (getattr(p, "headline", None) or "").strip(),
                 "groups": [

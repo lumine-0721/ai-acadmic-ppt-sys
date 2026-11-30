@@ -579,19 +579,16 @@ def _check_layout_diversity_gate(
                         f"{page.page_id}.{ph.element_id}: placeholder occupies largest content slot ({ph_area:.1f} >= {max_primary:.1f} sq in vs {primary_basis})"
                     )
 
-    # 1. Adjacent slides must NOT share the same layout_id
+    # 1. Adjacent slides with identical layout_id emit a warning (J1b: adjacent duplicate is warning-only)
+    diversity_warnings: list[str] = []
     for i in range(1, n):
         if layout_ids[i] == layout_ids[i - 1]:
-            failures.append(
+            diversity_warnings.append(
                 f"adjacent slides {pages[i - 1].page_id}/{pages[i].page_id} repeat layout_id {layout_ids[i]!r}"
             )
 
-    # 2. Deck with >= 4 slides targets min(5, n) distinct layouts:
-    #    - len(distinct) >= min(5, n) -> pass
-    #    - 0 < max_realizable <= len(distinct) < min(5, n) -> honest warn (never pretend it passed 5/5)
-    #    - len(distinct) < max_realizable (or < base_required without eligibility cap) -> fail
+    # 2. Deck with >= 4 slides targets min(5, n) distinct layouts (warning when >=2 distinct; fail if collapsed to 1)
     distinct = sorted(set(layout_ids))
-    diversity_warning = ""
     if n >= 4:
         base_required = min(5, n)
         max_realizable = base_required
@@ -606,19 +603,18 @@ def _check_layout_diversity_gate(
                 {LAYOUT_CAPACITY_SPECS[lid].family for lid in elig_ids if lid in LAYOUT_CAPACITY_SPECS}
             )
         if len(distinct) < base_required:
-            if 0 < max_realizable < base_required and len(distinct) >= max_realizable:
-                fam_txt = ", ".join(elig_families) if elig_families else "n/a"
-                diversity_warning = (
-                    f"target {base_required} distinct layouts, got {len(distinct)} "
-                    f"(realizable eligible: {max_realizable}; reason: deck only qualifies for "
-                    f"{len(elig_families)} eligible families [{fam_txt}]): {', '.join(layout_ids)}"
-                )
-            else:
-                req = min(base_required, max_realizable)
+            if (sp is None) or (len(distinct) < 2 and max_realizable >= 2):
                 failures.append(
                     f"insufficient layout diversity: {len(distinct)} distinct layout(s) across {n} slides "
-                    f"(need >= {req}, target {base_required}; got {layout_ids})"
+                    f"(need >= {base_required if sp is None else 2}, target {base_required}; got {layout_ids})"
                 )
+            else:
+                fam_txt = ", ".join(elig_families) if elig_families else "n/a"
+                diversity_warnings.append(
+                    f"target {base_required} distinct layouts, got {len(distinct)} "
+                    f"(realizable eligible: {max_realizable}; families [{fam_txt}]): {', '.join(layout_ids)}"
+                )
+    diversity_warning = "; ".join(diversity_warnings)
 
     # 3. Legacy top-bar + left-bullets + right-big-box layout may appear at most once per deck
     if len(legacy_pages) > 1:

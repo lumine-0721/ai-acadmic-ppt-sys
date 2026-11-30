@@ -195,27 +195,27 @@ def test_r8_3_ghost_deck_rejects_category_labels_and_duplicates():
 def test_r8_3_grouped_vs_ungrouped_layout_routing_and_headline_rendering():
     plan = build_slide_plan(_valid_stage_b_payload(), PLAN, notes={})
 
-    # Two groups -> two-content eligible and renders group headings into respective columns
+    # Two groups -> two_column eligible and renders group headings into respective columns
     opts_2 = eligible_layouts_for_page(plan.pages[1], 1, 3, [], [])
-    assert "two-content" in opts_2 and "three-card" not in opts_2
-    els_2 = build_layout_elements("two-content", plan.pages[1], plan.pages[1].key_points, [], [], [], [])
+    assert "two_column" in opts_2 and "three_card" not in opts_2
+    els_2 = build_layout_elements("two_column", plan.pages[1], plan.pages[1].key_points, [], [], [], [])
     by_id_2 = {e.element_id: e for e in els_2}
     assert by_id_2["title"].text == display_title(plan.pages[1])
-    assert by_id_2["heading_panel_left"].text == "下垫面能量收支失衡"
-    assert by_id_2["heading_panel_right"].text == "人为热源与通风受阻"
-    assert "硬质沥青与混凝土" in by_id_2["bullets_left"].text
-    assert "机动车辆通行与工业装置" in by_id_2["bullets_right"].text
+    assert by_id_2["group_1_heading"].text == "下垫面能量收支失衡"
+    assert by_id_2["group_2_heading"].text == "人为热源与通风受阻"
+    assert "硬质沥青与混凝土" in by_id_2["group_1_body"].text
+    assert "机动车辆通行与工业装置" in by_id_2["group_2_body"].text
 
-    # Three groups -> three-card eligible and renders 3 group headings into 3 cards
+    # Three groups -> three_card eligible and renders 3 group headings into 3 cards
     opts_3 = eligible_layouts_for_page(plan.pages[2], 2, 3, [], [])
-    assert "three-card" in opts_3 and "two-content" not in opts_3
-    els_3 = build_layout_elements("three-card", plan.pages[2], plan.pages[2].key_points, [], [], [], [])
+    assert "three_card" in opts_3 and "two_column" not in opts_3
+    els_3 = build_layout_elements("three_card", plan.pages[2], plan.pages[2].key_points, [], [], [], [])
     by_id_3 = {e.element_id: e for e in els_3}
-    assert by_id_3["card_heading_0"].text == "生态冷源扩容"
-    assert by_id_3["card_heading_1"].text == "材料反照率提升"
-    assert by_id_3["card_heading_2"].text == "街区通风优化"
+    assert by_id_3["group_1_heading"].text == "生态冷源扩容"
+    assert by_id_3["group_2_heading"].text == "材料反照率提升"
+    assert by_id_3["group_3_heading"].text == "街区通风优化"
 
-    # Ungrouped text-only slide must NEVER select two-content or three-card
+    # Ungrouped text-only slide must NEVER select two_column or three_card
     ungrouped = SlidePage(
         page_id="S004",
         page_role=PageRole.content,
@@ -233,9 +233,9 @@ def test_r8_3_grouped_vs_ungrouped_layout_routing_and_headline_rendering():
         visual_intent="单栏清单",
     )
     opts_un = eligible_layouts_for_page(ungrouped, 1, 3, [], [])
-    assert "two-content" not in opts_un
-    assert "three-card" not in opts_un
-    assert "single-column" in opts_un or "hero-statement" in opts_un
+    assert "two_column" not in opts_un
+    assert "three_card" not in opts_un
+    assert "bullets" in opts_un or "statement" in opts_un
 
 
 def test_r8_3_cover_occupancy_exemption_checks_content_not_just_layout_id():

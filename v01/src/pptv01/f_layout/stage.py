@@ -44,6 +44,7 @@ from pptv01.contracts import (
 )
 from pptv01.theme import ACADEMIC_DEFAULT_THEME, ThemeTokens, get_theme, select_theme
 
+from .catalog import get_catalog_layout
 from .layouts import (
     CANONICAL_LAYOUT_IDS,
     GRID_GUTTER,
@@ -54,26 +55,15 @@ from .layouts import (
     SPLIT_TEXT_W,
     SPLIT_VIS_W,
     SlotItem,
-    build_layout_elements,
+    compile_layout,
     eligible_layouts_for_page,
     select_deck_layouts,
 )
 from .preview import render_schematic_preview
-from .select import LAYOUT_SELECTION_ARTIFACT, PageLayoutChoice, select_deck_layouts_ls
+from .select import LAYOUT_SELECTION_ARTIFACT, PageLayoutChoice, _default_slot_map_for_layout, select_deck_layouts_ls
 from .validate import validate_page_design
 
 ARTIFACT = "page_design.json"
-
-_J1B_TEMP_BUILDER_BRIDGE: dict[str, str] = {
-    "cover": "cover",
-    "section_divider": "section",
-    "statement": "quote",
-    "bullets": "single-column",
-    "two_column": "two-content",
-    "three_card": "three-card",
-    "media_text": "image-left",
-    "full_visual": "full-bleed",
-}
 
 _CONCISE_RE = re.compile(
     r"少字|字少|文字精简|少放文字|少写字|少文字|简短|精炼|言简意赅|less text|minimal text|fewer words|concise",
@@ -293,29 +283,24 @@ def _design_single_page(
     else:
         points = list(page.key_points)
 
-    builder_id = _J1B_TEMP_BUILDER_BRIDGE.get(layout_id, layout_id)
-    elements = build_layout_elements(
-        builder_id,
-        page,
-        points,
-        real_visuals,
-        placeholders,
-        citations,
-        notes,
-        concise=(concise_budget is not None),
-        theme=theme,
+    spec = get_catalog_layout(layout_id)
+    eff_page = page.model_copy(update={"key_points": list(points)})
+    slot_map = (
+        choice.slot_map
+        if (choice is not None and choice.slot_map and concise_budget is None)
+        else _default_slot_map_for_layout(eff_page, spec, real_visuals)
     )
-
     preview_rel = f"previews/{page.page_id}_schematic.png"
-    entry = PageDesignEntry(
-        page_id=page.page_id,
-        layout_id=layout_id,
-        layout_name=layout_id,
-        canvas_width_in=CANVAS_W_IN,
-        canvas_height_in=CANVAS_H_IN,
-        elements=elements,
+    entry = compile_layout(
+        spec,
+        slot_map,
+        theme,
+        page=eff_page,
+        real_visuals=real_visuals,
+        placeholders=placeholders,
+        citations=citations,
+        notes=notes,
         preview_path=preview_rel,
-        notes="; ".join(notes),
     )
     render_schematic_preview(entry, run_dir, preview_rel)
     return entry

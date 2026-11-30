@@ -9,10 +9,20 @@ from .capacity import (
     get_layout_capacity,
     wrap_mixed_text,
 )
+from .catalog import (
+    CATALOG_LAYOUT_IDS,
+    CatalogLayoutSpec,
+    CatalogSlotSpec,
+    CatalogValidationError,
+    format_catalog_for_prompt,
+    get_catalog_layout,
+    load_catalog,
+)
 from .layouts import (
     CANONICAL_LAYOUT_IDS,
     LEGACY_LAYOUT_ID,
     MAX_PLACEHOLDER_AREA_RATIO,
+    compile_layout,
     eligible_layouts_for_page,
     has_sourced_numeric_fact,
     is_comparison_eligible,
@@ -23,6 +33,7 @@ from .layouts import (
     slide_content_area_in2,
 )
 from .preview import WATERMARK_TEXT, render_schematic_preview
+from .select import LAYOUT_SELECTION_ARTIFACT, LayoutSelectionResult, PageLayoutChoice, rule_select_layouts, select_deck_layouts_ls
 from .stage import ARTIFACT, LayoutRuleError, run_stage_f
 from .validate import MIN_FONT_PT, validate_page_design, validate_page_geometry
 

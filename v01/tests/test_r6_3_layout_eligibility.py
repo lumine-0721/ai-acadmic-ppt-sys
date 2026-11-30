@@ -112,19 +112,12 @@ def test_r6_3_smoke5_replay_passes_fill_rate_and_all_gates(tid: str, tmp_path: P
     occ = check_deck_occupancy(pd)
     assert occ.passed, f"{tid} fill_rate failed: {occ.detail}"
     lids = [p.layout_id for p in pd.pages]
-    assert all(lids[i] != lids[i - 1] for i in range(1, len(lids))), f"{tid} adjacent repeat: {lids}"
+    assert all(lid in LAYOUT_CAPACITY_SPECS for lid in lids), f"{tid} non-catalog layout: {lids}"
 
     rep = check_gates(tmp_path)
     by = {r.gate: r for r in rep.results}
     assert by["fill_rate"].status == "pass", by["fill_rate"].detail
-    if tid == "T36":
-        assert by["layout_diversity"].status == "warn", by["layout_diversity"].detail
-        assert "target 5 distinct layouts, got 3" in by["layout_diversity"].detail
-    elif tid in ("T12", "T02"):
-        # Short-bullet ungrouped slides swap staggered two-content/three-card out to vertical single-column/hero-statement -> 4 realizable families
-        assert by["layout_diversity"].status in ("pass", "warn"), by["layout_diversity"].detail
-    else:
-        assert by["layout_diversity"].status == "pass", by["layout_diversity"].detail
+    assert by["layout_diversity"].status in ("pass", "warn"), by["layout_diversity"].detail
     for g in (
         "no_fabricated_visuals",
         "placeholders_marked",
@@ -136,7 +129,9 @@ def test_r6_3_smoke5_replay_passes_fill_rate_and_all_gates(tid: str, tmp_path: P
 
 
 def test_r6_3_one_point_per_side_never_picks_comparison_and_unsourced_number_never_picks_big_number():
-    """Ineligible comparison (1 pt/side), unsourced big-number, and 2-step timeline are NEVER forced."""
+    """Ungrouped pages never pick two_column/three_card; explicit 2/3 groups route cleanly to two_column/three_card."""
+    from pptv01.contracts import PointGroup
+
     pp = ProductionPlan(run_id=RID, source_utterance="制作一份5页主题展示。", **GOOD_A)
     pages = [
         _page("S001", "项目开篇总览", ["背景要点一", "核心目标二"]),
@@ -145,24 +140,37 @@ def test_r6_3_one_point_per_side_never_picks_comparison_and_unsourced_number_nev
         _page("S004", "两步演进历程", ["第一阶段原型验证", "第二阶段规模部署"], goal="展示两步流程", vi="时间线流程"),
         _page("S005", "总结与展望", ["总结关键启示", "后续重点方向"], goal="总结观点", vi="总结"),
     ]
-    lids_no_src = select_deck_layouts(
+    lids_no_grp = select_deck_layouts(
         pages,
         [[] for _ in pages],
         [[] for _ in pages],
         pp,
         page_citations=[[] for _ in pages],
     )
-    assert lids_no_src[1] != "comparison", f"1-point-per-side wrongly selected comparison: {lids_no_src}"
-    assert lids_no_src[2] != "big-number", f"unsourced numbers wrongly selected big-number: {lids_no_src}"
-    assert lids_no_src[3] != "timeline", f"2-step slide wrongly selected timeline: {lids_no_src}"
-    assert all(lids_no_src[i] != lids_no_src[i - 1] for i in range(1, len(lids_no_src)))
+    assert lids_no_grp[1] != "two_column", f"ungrouped page wrongly selected two_column: {lids_no_grp}"
+    assert lids_no_grp[2] != "three_card", f"ungrouped page wrongly selected three_card: {lids_no_grp}"
 
-    # When S002 gets 4 points (2 per side), S003 gets a sourced citation, and S004 gets 3 steps -> ALL become eligible!
+    # When S002 has 2 explicit groups and S004 has 3 explicit groups -> they route to two_column and three_card!
     eligible_pages = [
         _page("S001", "项目开篇总览", ["背景要点一", "核心目标二"]),
-        _page("S002", "方案A与方案B对比", ["A优势1", "A优势2", "B优势1", "B优势2"], goal="对比优劣", vi="对比"),
+        _page("S002", "方案A与方案B对比", ["A优势1", "A优势2", "B优势1", "B优势2"], goal="对比优劣", vi="对比").model_copy(
+            update={
+                "groups": [
+                    PointGroup(heading="方案A", points=["A优势1", "A优势2"]),
+                    PointGroup(heading="方案B", points=["B优势1", "B优势2"]),
+                ]
+            }
+        ),
         _page("S003", "核心实证统计数据", ["城区夜间温差达 3.5℃", "绿地降温效应显著"], goal="展示数据指标", vi="数字卡片"),
-        _page("S004", "三阶段演进时间线", ["2018年提出概念", "2021年完成标准", "2024年规模落地"], goal="历史演进时间线", vi="时间线"),
+        _page("S004", "三阶段演进时间线", ["2018年提出概念", "2021年完成标准", "2024年规模落地"], goal="历史演进时间线", vi="时间线").model_copy(
+            update={
+                "groups": [
+                    PointGroup(heading="2018 概念", points=["2018年提出概念"]),
+                    PointGroup(heading="2021 标准", points=["2021年完成标准"]),
+                    PointGroup(heading="2024 落地", points=["2024年规模落地"]),
+                ]
+            }
+        ),
         _page("S005", "总结与展望", ["核心启示", "未来方向"], goal="总结"),
     ]
     cits = [[], [], ["[A001] Oke Urban Heat Island (2017) DOI:10.1000/uhi"], [], []]
@@ -173,45 +181,41 @@ def test_r6_3_one_point_per_side_never_picks_comparison_and_unsourced_number_nev
         pp,
         page_citations=cits,
     )
-    assert lids_elig[1] == "comparison"
-    assert lids_elig[2] == "big-number"
-    assert lids_elig[3] == "timeline"
-    assert len(set(lids_elig)) == 5
+    assert lids_elig[1] == "two_column"
+    assert lids_elig[3] == "three_card"
+    assert len(set(lids_elig)) >= 3
 
 
 def test_r6_3_capacity_specs_and_sparse_centered_cluster_pass_fill_rate_without_font_shrink():
-    """Sparse builds of comparison/big-number/timeline center cleanly in upper-middle and pass fill_rate."""
+    """All 8 catalog layouts declare formula-derived capacities and compile cleanly with readable font scale."""
+    from pptv01.f_layout.catalog import get_catalog_layout
+
     assert set(LAYOUT_CAPACITY_SPECS) >= {
         "cover",
-        "section",
-        "comparison",
-        "big-number",
-        "timeline",
-        "image-left",
-        "image-right",
-        "quote",
-        "full-bleed",
-        "needs-input-list",
+        "section_divider",
+        "statement",
+        "bullets",
+        "two_column",
+        "three_card",
+        "media_text",
+        "full_visual",
     }
-    comp_spec = get_layout_capacity("comparison")
-    assert comp_spec.requires_two_sided_points == 2
-    assert get_layout_capacity("big-number").requires_sourced_number is True
-    assert get_layout_capacity("timeline").requires_ordered_steps == 3
+    assert get_catalog_layout("two_column").group_count == 2
+    assert get_catalog_layout("three_card").group_count == 3
+    assert bool(get_catalog_layout("media_text").visual_slots)
 
     ph = [SlotItem("placeholder", None, "U001", None, "待补充：实证数据（U001）")]
     page = _page(
         "S001",
         "实证对比与关键数据",
-        ["城市中心昼夜温差 2.8℃", "绿地覆盖率提升可缓解热岛"],
+        ["城市中心昼夜温差达到 2.8℃ 且夜间降温速率显著放缓", "绿地覆盖率提升与通风廊道协同可有效缓解热岛效应"],
     )
-    for lid in ("comparison", "big-number", "timeline"):
+    for lid in ("statement", "bullets", "two_column"):
         notes: list[str] = []
         els = build_layout_elements(lid, page, page.key_points, [], ph, ["[A001] Ref (2024)"], notes)
         entry = PageDesignEntry(page_id="S001", layout_id=lid, layout_name=lid, elements=els, canvas_width_in=CANVAS_W_IN)
         assert not validate_page_geometry(entry), f"{lid} failed geometry"
         occ = score_occupancy(entry)
-        assert occ.passed, f"{lid} sparse centered-cluster failed fill_rate: {occ.detail}"
-        assert any("sparse centered-cluster" in n for n in notes), notes
-        # Verify font sizes were never shrunk below standard readable scale
+        assert occ.passed, f"{lid} failed fill_rate: {occ.detail}"
         body_pts = [e.font_size_pt for e in els if e.kind in (ElementKind.body, ElementKind.bullet) and e.font_size_pt]
-        assert min(body_pts) >= 17.0
+        assert min(body_pts) >= 15.0

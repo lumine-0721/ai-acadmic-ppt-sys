@@ -43,7 +43,7 @@
       "box": {
         "x_in": 0.65,
         "y_in": 1.65,
-        "w_in": 5.95,
+        "w_in": 6.10,
         "h_in": 4.25
       },
       "anchor": "top",
@@ -55,14 +55,14 @@
       "required": true,
       "font_size_pt": 15.0,
       "min_chars": 8,
-      "ideal_chars": 243,
-      "max_chars": 442,
+      "ideal_chars": 234,
+      "max_chars": 425,
       "min_items": 1,
       "max_items": 6,
       "box": {
-        "x_in": 6.95,
+        "x_in": 7.05,
         "y_in": 1.65,
-        "w_in": 5.73,
+        "w_in": 5.63,
         "h_in": 4.45
       },
       "anchor": "top",
