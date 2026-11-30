@@ -15,6 +15,7 @@ Never touches or closes user-opened Office documents (Hard Rule 11).
 from __future__ import annotations
 
 import importlib.metadata
+from importlib.util import find_spec
 import json
 import os
 import platform
@@ -437,6 +438,29 @@ def _probe_optional_binary(name: str, bin_names: tuple[str, ...], version_arg: s
     return DoctorCheck(name, required=False, ok=True, detail=ver_line)
 
 
+def _probe_paper_module(module: str, extra: str) -> DoctorCheck:
+    installed = find_spec(module) is not None
+    return DoctorCheck(module, required=False, ok=installed,
+                       detail="installed" if installed else "not installed (optional PDF extraction)",
+                       fix_hint="" if installed else f"Install pptv01[{extra}].")
+
+
+def _probe_grobid() -> DoctorCheck:
+    url = os.environ.get("PPTV01_GROBID_URL", "").strip()
+    if not url:
+        return DoctorCheck("grobid", required=False, ok=False, detail="not configured (optional)")
+    import httpx
+    try:
+        response = httpx.get(url.rstrip("/") + "/api/isalive", timeout=5)
+        response.raise_for_status()
+        ok = response.text.strip().lower() == "true"
+        return DoctorCheck("grobid", required=False, ok=ok,
+                           detail="reachable" if ok else "unexpected health response")
+    except (httpx.HTTPError, ValueError) as exc:
+        return DoctorCheck("grobid", required=False, ok=False,
+                           detail=f"not reachable ({type(exc).__name__})")
+
+
 def run_doctor(
     *,
     probes: list[Callable[[], DoctorCheck]] | None = None,
@@ -453,6 +477,10 @@ def run_doctor(
         _probe_theme_fonts,
         _probe_python_pptx,
         _probe_proxy_env,
+        lambda: _probe_paper_module("pypdf", "paper"),
+        lambda: _probe_paper_module("pdfplumber", "paper-pdfplumber"),
+        lambda: _probe_paper_module("docling", "paper-docling"),
+        _probe_grobid,
         lambda: _probe_optional_binary("soffice", ("soffice", "libreoffice"), "--version", "--cross-render"),
         lambda: _probe_optional_binary("pdftoppm", ("pdftoppm",), "-v", "--cross-render"),
     ]

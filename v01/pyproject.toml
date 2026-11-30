@@ -18,6 +18,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+paper = ["pypdf>=5,<7"]  # BSD-3-Clause
+paper-pdfplumber = ["pdfplumber>=0.11,<1"]  # MIT
+paper-docling = ["docling>=2,<3"]  # MIT; may require local extraction models
 # Windows PowerPoint COM automation dependency (PSF license)
 windows = ["pywin32>=306; sys_platform == 'win32'"]
 # Read-only PPTX verifier for independent hard gates and tests (never used to write PPTX in Office renderer)

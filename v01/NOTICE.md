@@ -19,3 +19,5 @@
   `charts.py` (`CHART_TYPE_MAP` and `finally: wb.Close(False)` Excel leak guard), `connectors.py` (`CONNECTOR_TYPE_MAP`/`ARROW_STYLE_MAP`), `layout_check.py` (pure-arithmetic geometry separation), and `export.py` patterns adapted in `src/pptv01/renderers/powerpoint_com/` and `src/pptv01/h_qa/`.
 - **Internal reuse**: PowerPoint COM PNG export and `TextFrame2.TextRange.BoundHeight` measurement adapted from `aprd/academic-presentation-reference-design/scripts/aprd_engine/reconstructor_verifier.py:468` (read-only copy/adaptation; frozen `aprd/` untouched).
 - Optional: **pywin32** (PSF License, <https://github.com/mhammond/pywin32>, `[windows]` extra), **fastembed** (Apache-2.0), **sentence-transformers** (Apache-2.0), **BAAI/bge-reranker-v2-m3** (MIT), **pyalex** (MIT).
+- **arXiv Atom API** ([API 用户手册](https://info.arxiv.org/help/api/user-manual.html), [使用条款](https://info.arxiv.org/help/api/tou.html))：独立实现 Atom 请求与字段映射，参考 [lukasschwab/arxiv.py](https://github.com/lukasschwab/arxiv.py)（MIT），不引入运行时依赖；论文版权与元数据使用条款分别处理。
+- 论文可选解析器：**pypdf**（BSD-3-Clause，`[paper]`）、**pdfplumber**（MIT，`[paper-pdfplumber]`）、**Docling**（MIT，`[paper-docling]`）、**GROBID**（Apache-2.0，外部服务）。

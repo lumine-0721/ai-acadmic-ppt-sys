@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small offline Atom replay fixture with synthetic abstract and publication metadata. -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <entry>
+    <id>http://arxiv.org/abs/1706.03762v7</id>
+    <published>2017-06-12T17:57:34Z</published>
+    <title>Attention Is All You Need</title>
+    <summary>Offline fixture: a short abstract covering attention, translation and training.</summary>
+    <author><name>Ashish Vaswani</name></author>
+    <arxiv:primary_category term="cs.CL"/>
+    <link title="pdf" href="http://arxiv.org/pdf/1706.03762v7" rel="related"/>
+    <link rel="license" href="https://creativecommons.org/licenses/by/4.0/"/>
+  </entry>
+</feed>

@@ -134,3 +134,20 @@ docs/        technical plan, benchmark spec
 - Stage A: no page count/duration/page order unless the user said it (regex post-validation; one repair retry); `defaults_applied` must match plan values and can never default page count/duration; no conclusion-style claims or statistics.
 - Stage B: outputs required `page_role`, assertive sentence `headline` (verified by `validate_ghost_deck()`), optional semantic `groups`, and spoken `speaker_notes`; IDs (`S001…`) and `status=provisional` are assigned by code, never by the model; no unsourced numbers/claims; user-stated page limits are enforced.
 - Contracts: `schema_version="0.1"`, `run_id`, `S###`/`A###` IDs, relative paths only, missing assets can't carry files, fixes must be re-checked, etc.
+
+### 点名 arXiv 论文（可选）
+
+安装默认 PDF 解析器后运行：
+
+```text
+pip install -e ".[paper]"
+pptv01 run "把这篇论文做成 10 分钟组会汇报" --paper arXiv:1706.03762
+```
+
+`--paper` 接受 arXiv ID（可带版本）或 `https://arxiv.org/abs/...`，最多重复三次，不接收本地 PDF。
+点名论文的摘要和 PDF 章节直接进入 `research_brief.json`，不会被相关性过滤；论文获取失败会留下
+错误记录并使运行失败，而不是仅凭标题生成。若只用论文、不另做搜索，设 `PPTV01_RESEARCH=none`。
+`PPTV01_RESEARCH_CONTACT` 为 arXiv 请求 User-Agent 中的联系信息。
+默认用 pypdf；选装 `.[paper-pdfplumber]` 或 `.[paper-docling]` 后，设 `PPTV01_PAPER_PARSER=pdfplumber`
+或 `docling`。设 `PPTV01_GROBID_URL` 可把公开论文 PDF 交给指定 GROBID 服务解析（也可显式设置
+`PPTV01_PAPER_PARSER=grobid`）；显式解析器优先。用 `pptv01 doctor` 检查可选依赖或服务。

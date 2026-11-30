@@ -15,6 +15,7 @@ from pathlib import Path
 from pptv01.contracts import CONTRACT_FILES, RunOverall, UserInputRequests, export_schemas, load_contract
 from pptv01.doctor import format_doctor_report, run_doctor
 from pptv01.llm import AwaitingAgentResponse, LLMConfigError, LLMError, client_from_env
+from pptv01.paper.arxiv import paper_ids
 from pptv01.runner import run_pipeline
 from pptv01.user_requests import USER_INPUT_REQUESTS_FILE, provide_user_input
 
@@ -35,8 +36,9 @@ def _resolve_renderer(args: argparse.Namespace):
 
 def _cmd_run(args: argparse.Namespace) -> int:
     try:
-        client = client_from_env()
+        papers = paper_ids(getattr(args, "paper", ()))
         deck_renderer, compile_only = _resolve_renderer(args)
+        client = client_from_env()
     except (LLMConfigError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -48,6 +50,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             run_id=args.run_id,
             resume=args.resume,
             on_missing=args.on_missing,
+            paper_ids=papers,
             renderer=deck_renderer,
             compile_only=compile_only,
             cross_render=getattr(args, "cross_render", False),
@@ -202,6 +205,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("utterance")
     r.add_argument("--out", default="runs", help="root dir; creates <out>/<run_id>/")
     r.add_argument("--run-id", default=None)
+    r.add_argument("--paper", action="append", default=[], metavar="ARXIV_ID",
+                   help="explicit arXiv paper ID or abs URL; repeat up to three times (no local PDFs)")
     r.add_argument("--resume", action="store_true", help="re-enter an existing run dir (agent backend: replays answered prompts)")
     r.add_argument("--on-missing", choices=["placeholder", "wait"], default="placeholder",
                    help="wait: pause after D (exit 4) when assets are missing; placeholder: mark explicit placeholders")

@@ -51,14 +51,17 @@ def build_plan(raw: Any, *, run_id: str, utterance: str) -> ProductionPlan:
 
 
 def run_stage_a(
-    utterance: str, run_id: str, client: ChatClient, run_dir: Path | None = None
+    utterance: str, run_id: str, client: ChatClient, run_dir: Path | None = None, *, paper_ids: tuple[str, ...] = (),
 ) -> tuple[ProductionPlan, list[dict[str, Any]]]:
     """Utterance -> ProductionPlan (validated, one repair retry). Writes the file if run_dir given."""
     utterance = utterance.strip()
     if not utterance:
         raise ValueError("empty utterance")
+    paper_mode = ("\n\n论文模式（arXiv: " + ", ".join(paper_ids)
+                  + "）：以用户点名论文为主线，安排动机→方法→实验→结论→局限。"
+                  "只规划结构，不凭论文标题补数字或结论；等待阶段 B 的论文原文摘录。") if paper_ids else ""
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": SYSTEM_PROMPT + paper_mode},
         {"role": "user", "content": USER_TEMPLATE.format(utterance=utterance)},
     ]
     res = complete_json(client, messages, lambda raw: build_plan(raw, run_id=run_id, utterance=utterance))

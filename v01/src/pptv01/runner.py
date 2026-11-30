@@ -58,6 +58,8 @@ from pptv01.renderers import (
     RendererUnavailableError as DeckRendererUnavailableError,
 )
 from pptv01.retrieval import ResearchProvider, research_from_env
+from pptv01.paper.arxiv import paper_ids as normalize_paper_ids
+from pptv01.paper.provider import PaperResearch
 from pptv01.user_requests import USER_INPUT_REQUESTS_FILE, mark_placeholders_rendered, summarize_requests
 
 STAGE_NAMES = {
@@ -199,6 +201,7 @@ def run_pipeline(
     resume: bool = False,
     on_missing: Literal["placeholder", "wait"] = "placeholder",
     research: ResearchProvider | None = None,
+    paper_ids: tuple[str, ...] = (),
     assets: DServices | None = None,
     vision_client: ChatClient | None = None,
     bivia: BiviaJudge | None = None,
@@ -214,6 +217,7 @@ def run_pipeline(
     default and no fallback client in this package.
     """
     utterance = utterance.strip()
+    paper_ids = normalize_paper_ids(paper_ids)
     run_id = run_id or new_run_id(clock())
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", run_id):
         raise ValueError(f"invalid run_id {run_id!r}")
@@ -225,7 +229,7 @@ def run_pipeline(
     with bivia_session(bivia) as eff_bivia:
         return _run_stages(
             utterance, run_dir, run_id, client, resume=resume, on_missing=on_missing,
-            research=research, assets=assets, vision_client=vision_client, eff_bivia=eff_bivia,
+            research=research, paper_ids=paper_ids, assets=assets, vision_client=vision_client, eff_bivia=eff_bivia,
             render_fn=render_fn, renderer=renderer, compile_only=compile_only,
             cross_render=cross_render, clock=clock,
         )
@@ -234,6 +238,7 @@ def run_pipeline(
 def _run_stages(
     utterance: str, run_dir: Path, run_id: str, client: ChatClient, *,
     resume: bool, on_missing: Literal["placeholder", "wait"], research: ResearchProvider | None,
+    paper_ids: tuple[str, ...],
     assets: DServices | None, vision_client: ChatClient | None, eff_bivia: BiviaJudge | None,
     render_fn: RenderFn | None, renderer: DeckRenderer | None, compile_only: bool,
     cross_render: bool, clock: Callable[[], datetime],
@@ -301,6 +306,8 @@ def _run_stages(
     _log_stage("stage A (production_plan) start")
     t0 = clock()
     a_inputs = {"utterance_sha256": hashlib.sha256(utterance.encode("utf-8")).hexdigest()}
+    if paper_ids:
+        a_inputs["paper_ids_sha256"] = hashlib.sha256("\n".join(paper_ids).encode("utf-8")).hexdigest()
     if _can_reuse("A", [A_FILE], a_inputs):
         plan = load_contract(ProductionPlan, run_dir / A_FILE)
         files = [A_FILE] + (["llm_trace/A.json"] if (run_dir / "llm_trace/A.json").is_file() else [])
@@ -310,7 +317,7 @@ def _run_stages(
         invalidated = True
         client.set_stage("A")
         try:
-            plan, attempts = run_stage_a(utterance, run_id, client, run_dir)
+            plan, attempts = run_stage_a(utterance, run_id, client, run_dir, paper_ids=paper_ids)
             record("A", StageStatus.done, t0, [A_FILE, _write_trace(run_dir, "A", attempts, client.model_id)],
                    input_hashes=a_inputs)
             defaults_summary = [f"{d.field}={d.value}: {d.rationale}" for d in plan.defaults_applied]
@@ -338,7 +345,9 @@ def _run_stages(
             client.set_stage("B")
             try:
                 provider = research if research is not None else research_from_env()
-                slide_plan, attempts, rec = run_stage_b(plan, client, run_dir, provider, reuse_research=resume)
+                if paper_ids:
+                    provider = PaperResearch(paper_ids, provider)
+                slide_plan, attempts, rec = run_stage_b(plan, client, run_dir, provider, reuse_research=resume, paper_ids=paper_ids)
                 notes = {n.note_id: n for n in rec.notes}
                 research_summary = _research_summary(rec)
                 record("B", StageStatus.done, t0,
