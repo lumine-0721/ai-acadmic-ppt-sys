@@ -308,6 +308,7 @@ def _default_slot_map_for_layout(
     *,
     concise: bool = False,
     concise_max_chars: int = DEFAULT_CONCISE_MAX_CHARS,
+    strict_cover_subtitle: bool = False,
 ) -> dict[str, Any]:
     """Build a deterministic verbatim slot_map from SlidePage fields respecting slot budgets."""
     title_txt = _display_title(page)
@@ -412,12 +413,14 @@ def _default_slot_map_for_layout(
                     non_title_used += len(bounded)
         elif sl.kind == "line":
             if spec.id == "cover" and len(pts) >= 2 and not concise:
-                # Keep cover subtitle within slot max_chars
-                joined = pts[:4]
-                if sum(len(x) for x in joined) <= sl.max_chars and len(joined) <= sl.max_items:
-                    smap[sl.slot_id] = joined
+                if not strict_cover_subtitle:
+                    smap[sl.slot_id] = pts[:4]
                 else:
-                    smap[sl.slot_id] = _bound_verbatim_text(pts[0], sl.max_chars)
+                    joined = pts[:4]
+                    if sum(len(x) for x in joined) <= sl.max_chars and len(joined) <= sl.max_items:
+                        smap[sl.slot_id] = joined
+                    else:
+                        smap[sl.slot_id] = _bound_verbatim_text(pts[0], sl.max_chars)
             elif pts:
                 cap = sl.max_chars
                 if concise:
@@ -826,7 +829,7 @@ def rule_select_layouts(
         for cand_lid in cands:
             spec = cat[cand_lid]
             smap = _default_slot_map_for_layout(
-                page, spec, visuals, concise=concise, concise_max_chars=concise_max_chars
+                page, spec, visuals, concise=concise, concise_max_chars=concise_max_chars, strict_cover_subtitle=True
             )
             ru = primary_ru if cand_lid == primary_lid else primary_lid
             if ru == cand_lid or ru not in cat:
@@ -856,7 +859,7 @@ def rule_select_layouts(
                     continue
                 spec = cat[cand_lid]
                 smap = _default_slot_map_for_layout(
-                    page, spec, visuals, concise=concise, concise_max_chars=concise_max_chars
+                    page, spec, visuals, concise=concise, concise_max_chars=concise_max_chars, strict_cover_subtitle=True
                 )
                 ru = next((k for k in CATALOG_LAYOUT_IDS if k != cand_lid), "bullets")
                 reason = f"规则兜底（合法候选回退）：原首选未通过硬校验，改选合格版式 {cand_lid}（次优 {ru}）。"
@@ -881,13 +884,14 @@ def rule_select_layouts(
         chosen = valid_cands[0]
         prev_lid = raw_items[-1]["layout_id"] if raw_items else None
         if n >= 4 and len(valid_cands) > 1:
-            # Prefer a validated layout not yet used in this deck once the primary is already represented,
-            # or to break an adjacent duplicate when another valid layout exists.
+            # Prefer a validated layout not yet used in this deck once the primary is already represented;
+            # only break an adjacent duplicate with a non-breathing layout so multi-bullet content pages
+            # are not artificially flipped into breathing statement slides once distinctness is satisfied.
             unused_alts = [c for c in valid_cands[1:] if c[0] not in used_layouts]
             if chosen[0] in used_layouts and unused_alts:
                 chosen = unused_alts[0]
             elif prev_lid == chosen[0]:
-                non_adj = [c for c in valid_cands[1:] if c[0] != prev_lid]
+                non_adj = [c for c in valid_cands[1:] if c[0] != prev_lid and cat[c[0]].rhythm != "breathing"]
                 if non_adj:
                     chosen = non_adj[0]
 
