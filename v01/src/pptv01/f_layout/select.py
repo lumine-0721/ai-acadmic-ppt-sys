@@ -39,10 +39,60 @@ _EIGHT_STEP_ORDER = """\
 2. 章节分隔页（page_role=section_divider）→ section_divider
 3. 有真实绑定图表/表格/大图且文字极少（≤1 条简短要点且 ≤50 字）→ full_visual
 4. 有真实绑定图片/图表/表格/结构图且配有说明要点 → media_text
-5. 明确有 2 个语义分组（len(groups)==2）且无绑定视觉资产 → two_column（group_count=2）
-6. 明确有 3 个并行语义分组（len(groups)==3）且无绑定视觉资产 → three_card（group_count=3）
+5. 明确有 3–5 个有序步骤分组（标题以「第一步/阶段一/步骤1/Step 1/Phase 1/1./①/递增年份」等明显步骤序列开头）且无绑定视觉资产 → timeline；否则 2 个语义分组 → two_column（group_count=2）
+6. 明确有 3 个并行语义分组（len(groups)==3）→ three_card（group_count=3）；4 个并行语义分组（len(groups)==4）→ four_card（group_count=4）
 7. 单一核心结论/总结页/极简焦点页（无分组、无视觉资产，且总字数不超过 statement 槽位上限）→ statement
 8. 其余普通要点页 → bullets"""
+
+_ZH_NUM_MAP: dict[str, int] = {
+    "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+    "①": 1, "②": 2, "③": 3, "④": 4, "⑤": 5,
+    "A": 1, "B": 2, "C": 3, "D": 4, "E": 5,
+}
+_ORDERED_STEP_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("zh_di", re.compile(r"^第\s*([一二三四五六七八九十\d]+)\s*(?:步|阶段|期|轮|代|章|节|项|环节)")),
+    ("zh_phase", re.compile(r"^(?:阶段|步骤|流程|时期|环节|里程碑)\s*([一二三四五六七八九十\dA-Ea-e])(?:\b|[\s:：\-—–、.。)）]|$)")),
+    ("en_step", re.compile(r"^(?:step|phase|stage|milestone)\s*(\d+)(?:\b|[\s:：\-—–.)）]|$)", re.I)),
+    ("num_prefix", re.compile(r"^(?:(\d{1,2})\s*[.、)）:：\-—–]|[\(（](\d{1,2})[\)）]|([①②③④⑤]))")),
+)
+
+
+def _extract_step_token(heading: str) -> tuple[str, int] | None:
+    """Return ``(pattern_kind, ordinal_value)`` if ``heading`` starts with an explicit step marker."""
+    h = (heading or "").strip()
+    if not h:
+        return None
+    for kind, pat in _ORDERED_STEP_PATTERNS:
+        m = pat.match(h)
+        if not m:
+            continue
+        raw_tok = next((g for g in m.groups() if g is not None), "")
+        tok = raw_tok.strip().upper()
+        if tok in _ZH_NUM_MAP:
+            return (kind, _ZH_NUM_MAP[tok])
+        if tok.isascii() and tok.isdigit():
+            return (kind, int(tok))
+    return None
+
+
+def is_ordered_step_groups(groups: Sequence[Any]) -> bool:
+    """Return True iff ``groups`` has 3..5 entries whose headings form an explicit monotonic step sequence.
+
+    Enforces R3-2 without changing the ``PointGroup`` contract: parallel topical groups
+    (e.g. "架构设计" / "性能评估" / "工程落地") return False and are rejected for ``timeline``.
+    """
+    if not (3 <= len(groups) <= 5):
+        return False
+    parsed: list[tuple[str, int]] = []
+    for g in groups:
+        heading = (getattr(g, "heading", None) if not isinstance(g, Mapping) else g.get("heading")) or ""
+        tok = _extract_step_token(str(heading))
+        if tok is None:
+            return False
+        parsed.append(tok)
+    # Require monotonic strictly increasing ordinals across all groups
+    vals = [v for _, v in parsed]
+    return all(vals[i] < vals[i + 1] for i in range(len(vals) - 1))
 
 _LS_SYSTEM_PROMPT_TEMPLATE = """\
 你是学术演示文稿的版式选择总监（阶段 LS：逐页选版式）。
@@ -222,7 +272,8 @@ def _suggest_alternatives(
     has_visual: bool,
     exclude_id: str,
 ) -> list[str]:
-    n_groups = len(getattr(page, "groups", ()) or ())
+    groups = list(getattr(page, "groups", ()) or ())
+    n_groups = len(groups)
     role = getattr(page, "page_role", None) or PageRole.content
     cands: list[str] = []
     if role is PageRole.cover:
@@ -234,10 +285,14 @@ def _suggest_alternatives(
     elif has_visual:
         cands.extend(["media_text", "full_visual"])
     else:
+        if is_ordered_step_groups(groups):
+            cands.append("timeline")
         if n_groups == 2:
             cands.append("two_column")
         elif n_groups == 3:
             cands.append("three_card")
+        elif n_groups == 4:
+            cands.append("four_card")
         cands.extend(["bullets", "statement"])
     out: list[str] = []
     for lid in cands:
@@ -427,18 +482,33 @@ def _rule_choose_single_page(
             f"规则兜底（步骤4）：存在真实绑定视觉资产（{primary_vis_type or 'visual'}）并配 {len(pts)} 条要点，映射至 media_text（次优 full_visual）。",
             "full_visual",
         )
-    # Step 5: Exactly 2 semantic groups -> two_column
+    # Step 5a: Ordered 3..5 step sequence -> timeline
+    if is_ordered_step_groups(groups):
+        ru = "three_card" if len(groups) == 3 else ("four_card" if len(groups) == 4 else "bullets")
+        return (
+            "timeline",
+            f"规则兜底（步骤5）：B 阶段声明 {len(groups)} 个显式有序步骤分组，严格映射至 timeline（次优 {ru}）。",
+            ru,
+        )
+    # Step 5b: Exactly 2 semantic groups -> two_column
     if len(groups) == 2:
         return (
             "two_column",
             "规则兜底（步骤5）：B 阶段声明 2 个语义分组，严格映射至 two_column（group_count=2，次优 bullets）。",
             "bullets",
         )
-    # Step 6: Exactly 3 semantic groups -> three_card
+    # Step 6a: Exactly 3 parallel semantic groups -> three_card
     if len(groups) == 3:
         return (
             "three_card",
             "规则兜底（步骤6）：B 阶段声明 3 个并行语义分组，严格映射至 three_card（group_count=3，次优 bullets）。",
+            "bullets",
+        )
+    # Step 6b: Exactly 4 parallel semantic groups -> four_card
+    if len(groups) == 4:
+        return (
+            "four_card",
+            "规则兜底（步骤6）：B 阶段声明 4 个并行语义分组，严格映射至 four_card（group_count=4，次优 bullets）。",
             "bullets",
         )
     # Step 7: Single focal conclusion / quote_statement / summary / concise page within statement max_chars -> statement
@@ -489,11 +559,15 @@ def _candidate_layouts_for_rule_page(
             if alt not in cands:
                 cands.append(alt)
         return cands
+    if is_ordered_step_groups(groups) and "timeline" not in cands:
+        cands.append("timeline")
     if len(groups) == 2 and "two_column" not in cands:
         cands.append("two_column")
     elif len(groups) == 3 and "three_card" not in cands:
         cands.append("three_card")
-    if len(groups) not in (2, 3):
+    elif len(groups) == 4 and "four_card" not in cands:
+        cands.append("four_card")
+    if len(groups) not in (2, 3, 4) and not is_ordered_step_groups(groups):
         for alt in ("bullets", "statement"):
             if alt not in cands:
                 cands.append(alt)
@@ -556,17 +630,31 @@ def _validate_single_page_item(
             f"but layout {lid!r} has no visual slot (suggested alternatives: {alts})"
         )
 
-    # Hard rule: group_count must match B's group count
+    # Hard rule: group_count / timeline ordered-step constraints must match B's groups
     groups = list(getattr(page, "groups", ()) or ())
     n_groups = len(groups)
+    ordered_steps = is_ordered_step_groups(groups)
+    if lid == "timeline":
+        if not ordered_steps:
+            alts = _suggest_alternatives(page, has_vis, lid)
+            errors.append(
+                f"{pid}: layout 'timeline' requires 3..5 groups with explicit ordered step/phase/ordinal/year "
+                f"headings (got {n_groups} unordered or out-of-range group(s); suggested alternatives: {alts})"
+            )
     if spec.group_count is not None and n_groups != spec.group_count:
         alts = _suggest_alternatives(page, has_vis, lid)
         errors.append(
             f"{pid}: layout {lid!r} requires group_count={spec.group_count}, but SlidePlan has {n_groups} group(s) "
             f"(suggested alternatives: {alts})"
         )
-    if n_groups in (2, 3) and spec.group_count != n_groups and not has_vis and role is PageRole.content:
-        want_lid = "two_column" if n_groups == 2 else "three_card"
+    if (
+        n_groups in (2, 3, 4)
+        and spec.group_count != n_groups
+        and not (lid == "timeline" and ordered_steps)
+        and not has_vis
+        and role is PageRole.content
+    ):
+        want_lid = {2: "two_column", 3: "three_card", 4: "four_card"}[n_groups]
         errors.append(
             f"{pid}: content page has {n_groups} semantic groups without a bound visual; "
             f"must select group_count={n_groups} layout (suggested alternative: [{want_lid!r}])"

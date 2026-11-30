@@ -195,6 +195,48 @@
       "op_id": "OP0010",
       "page_id": "S002",
       "kind": "add_shape",
+      "element_id": "accent_card_1",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "accent_card_1",
+        "shape_type": "rounded_rectangle",
+        "x_in": 0.65,
+        "y_in": 2.68,
+        "w_in": 5.905,
+        "h_in": 0.07,
+        "fill_hex": "#1B365D",
+        "line_hex": "#1B365D",
+        "role": "group_card_accent",
+        "z_index": 1
+      }
+    },
+    {
+      "op_id": "OP0011",
+      "page_id": "S002",
+      "kind": "add_shape",
+      "element_id": "accent_card_2",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "accent_card_2",
+        "shape_type": "rounded_rectangle",
+        "x_in": 6.775,
+        "y_in": 2.68,
+        "w_in": 5.905,
+        "h_in": 0.07,
+        "fill_hex": "#0284C7",
+        "line_hex": "#0284C7",
+        "role": "group_card_accent",
+        "z_index": 1
+      }
+    },
+    {
+      "op_id": "OP0012",
+      "page_id": "S002",
+      "kind": "add_shape",
       "element_id": "accent_divider",
       "asset_id": null,
       "request_id": null,
@@ -213,95 +255,116 @@
       }
     },
     {
-      "op_id": "OP0011",
-      "page_id": "S002",
-      "kind": "add_shape",
-      "element_id": "accent_row_1",
-      "asset_id": null,
-      "request_id": null,
-      "source_refs": [],
-      "params": {
-        "shape_name": "accent_row_1",
-        "shape_type": "rectangle",
-        "x_in": 0.75,
-        "y_in": 2.937,
-        "w_in": 0.08,
-        "h_in": 0.62,
-        "fill_hex": "#0284C7",
-        "line_hex": "#0284C7",
-        "role": "row_accent",
-        "z_index": 1
-      }
-    },
-    {
-      "op_id": "OP0012",
-      "page_id": "S002",
-      "kind": "add_shape",
-      "element_id": "accent_row_2",
-      "asset_id": null,
-      "request_id": null,
-      "source_refs": [],
-      "params": {
-        "shape_name": "accent_row_2",
-        "shape_type": "rectangle",
-        "x_in": 0.75,
-        "y_in": 4.277,
-        "w_in": 0.08,
-        "h_in": 0.62,
-        "fill_hex": "#0284C7",
-        "line_hex": "#0284C7",
-        "role": "row_accent",
-        "z_index": 1
-      }
-    },
-    {
       "op_id": "OP0013",
       "page_id": "S002",
-      "kind": "add_textbox",
-      "element_id": "bullets",
+      "kind": "add_shape",
+      "element_id": "bg_card_1",
       "asset_id": null,
       "request_id": null,
       "source_refs": [],
       "params": {
-        "shape_name": "bullets",
-        "text": "• 先看大量例子，再总结规律",
-        "x_in": 0.97,
-        "y_in": 2.837,
-        "w_in": 11.57,
-        "h_in": 0.82,
-        "font": "Microsoft YaHei",
-        "font_size_pt": 16.0,
-        "bold": false,
-        "color_hex": "#0F172A",
-        "align": "left",
-        "role": "slot_items"
+        "shape_name": "bg_card_1",
+        "shape_type": "rounded_rectangle",
+        "x_in": 0.65,
+        "y_in": 2.68,
+        "w_in": 5.905,
+        "h_in": 2.53,
+        "fill_hex": "#F8FAFC",
+        "line_hex": "#CBD5E1",
+        "role": "group_card_bg",
+        "z_index": 1
       }
     },
     {
       "op_id": "OP0014",
       "page_id": "S002",
-      "kind": "add_textbox",
-      "element_id": "bullets_2",
+      "kind": "add_shape",
+      "element_id": "bg_card_2",
       "asset_id": null,
       "request_id": null,
       "source_refs": [],
       "params": {
-        "shape_name": "bullets_2",
-        "text": "• 结果好坏取决于数据与目标",
-        "x_in": 0.97,
-        "y_in": 4.177,
-        "w_in": 11.57,
-        "h_in": 0.82,
-        "font": "Microsoft YaHei",
-        "font_size_pt": 16.0,
-        "bold": false,
-        "color_hex": "#0F172A",
-        "align": "left",
-        "role": "slot_items"
+        "shape_name": "bg_card_2",
+        "shape_type": "rounded_rectangle",
+        "x_in": 6.775,
+        "y_in": 2.68,
+        "w_in": 5.905,
+        "h_in": 2.53,
+        "fill_hex": "#F8FAFC",
+        "line_hex": "#CBD5E1",
+        "role": "group_card_bg",
+        "z_index": 1
       }
     },
     {
       "op_id": "OP0015",
+      "page_id": "S002",
+      "kind": "add_shape",
+      "element_id": "timeline_rail",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "timeline_rail",
+        "shape_type": "rectangle",
+        "x_in": 0.65,
+        "y_in": 2.54,
+        "w_in": 12.03,
+        "h_in": 0.05,
+        "fill_hex": "#0284C7",
+        "line_hex": "#0284C7",
+        "role": "timeline_rail",
+        "z_index": 1
+      }
+    },
+    {
+      "op_id": "OP0016",
+      "page_id": "S002",
+      "kind": "add_textbox",
+      "element_id": "group_1_body",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "group_1_body",
+        "text": "• 先看大量例子，再总结规律",
+        "x_in": 0.79,
+        "y_in": 2.92,
+        "w_in": 5.625,
+        "h_in": 2.19,
+        "font": "Microsoft YaHei",
+        "font_size_pt": 20.0,
+        "bold": false,
+        "color_hex": "#0F172A",
+        "align": "left",
+        "role": "group_bullets"
+      }
+    },
+    {
+      "op_id": "OP0017",
+      "page_id": "S002",
+      "kind": "add_textbox",
+      "element_id": "group_2_body",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "group_2_body",
+        "text": "• 结果好坏取决于数据与目标",
+        "x_in": 6.915,
+        "y_in": 2.92,
+        "w_in": 5.625,
+        "h_in": 2.19,
+        "font": "Microsoft YaHei",
+        "font_size_pt": 20.0,
+        "bold": false,
+        "color_hex": "#0F172A",
+        "align": "left",
+        "role": "group_bullets"
+      }
+    },
+    {
+      "op_id": "OP0018",
       "page_id": "S002",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -324,7 +387,7 @@
       }
     },
     {
-      "op_id": "OP0016",
+      "op_id": "OP0019",
       "page_id": "S002",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U002",
@@ -350,7 +413,7 @@
       }
     },
     {
-      "op_id": "OP0017",
+      "op_id": "OP0020",
       "page_id": "S002",
       "kind": "set_notes",
       "element_id": null,
@@ -362,7 +425,7 @@
       }
     },
     {
-      "op_id": "OP0018",
+      "op_id": "OP0021",
       "page_id": "S003",
       "kind": "add_slide",
       "element_id": null,
@@ -376,7 +439,7 @@
       }
     },
     {
-      "op_id": "OP0019",
+      "op_id": "OP0022",
       "page_id": "S003",
       "kind": "add_shape",
       "element_id": "accent_divider",
@@ -397,7 +460,7 @@
       }
     },
     {
-      "op_id": "OP0020",
+      "op_id": "OP0023",
       "page_id": "S003",
       "kind": "add_textbox",
       "element_id": "bullets",
@@ -420,7 +483,7 @@
       }
     },
     {
-      "op_id": "OP0021",
+      "op_id": "OP0024",
       "page_id": "S003",
       "kind": "add_textbox",
       "element_id": "claim",
@@ -443,7 +506,7 @@
       }
     },
     {
-      "op_id": "OP0022",
+      "op_id": "OP0025",
       "page_id": "S003",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -466,7 +529,7 @@
       }
     },
     {
-      "op_id": "OP0023",
+      "op_id": "OP0026",
       "page_id": "S003",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U003",
@@ -492,7 +555,7 @@
       }
     },
     {
-      "op_id": "OP0024",
+      "op_id": "OP0027",
       "page_id": "S003",
       "kind": "set_notes",
       "element_id": null,
@@ -504,7 +567,7 @@
       }
     },
     {
-      "op_id": "OP0025",
+      "op_id": "OP0028",
       "page_id": "S004",
       "kind": "add_slide",
       "element_id": null,
@@ -518,7 +581,7 @@
       }
     },
     {
-      "op_id": "OP0026",
+      "op_id": "OP0029",
       "page_id": "S004",
       "kind": "add_shape",
       "element_id": "accent_card_1",
@@ -539,7 +602,7 @@
       }
     },
     {
-      "op_id": "OP0027",
+      "op_id": "OP0030",
       "page_id": "S004",
       "kind": "add_shape",
       "element_id": "accent_card_2",
@@ -560,7 +623,7 @@
       }
     },
     {
-      "op_id": "OP0028",
+      "op_id": "OP0031",
       "page_id": "S004",
       "kind": "add_shape",
       "element_id": "accent_divider",
@@ -581,7 +644,7 @@
       }
     },
     {
-      "op_id": "OP0029",
+      "op_id": "OP0032",
       "page_id": "S004",
       "kind": "add_shape",
       "element_id": "bg_card_1",
@@ -602,7 +665,7 @@
       }
     },
     {
-      "op_id": "OP0030",
+      "op_id": "OP0033",
       "page_id": "S004",
       "kind": "add_shape",
       "element_id": "bg_card_2",
@@ -623,7 +686,7 @@
       }
     },
     {
-      "op_id": "OP0031",
+      "op_id": "OP0034",
       "page_id": "S004",
       "kind": "add_textbox",
       "element_id": "group_1_body",
@@ -646,7 +709,7 @@
       }
     },
     {
-      "op_id": "OP0032",
+      "op_id": "OP0035",
       "page_id": "S004",
       "kind": "add_textbox",
       "element_id": "group_2_body",
@@ -669,7 +732,7 @@
       }
     },
     {
-      "op_id": "OP0033",
+      "op_id": "OP0036",
       "page_id": "S004",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -692,7 +755,7 @@
       }
     },
     {
-      "op_id": "OP0034",
+      "op_id": "OP0037",
       "page_id": "S004",
       "kind": "add_textbox",
       "element_id": "footer",
@@ -715,7 +778,7 @@
       }
     },
     {
-      "op_id": "OP0035",
+      "op_id": "OP0038",
       "page_id": "S004",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U004",
@@ -741,7 +804,7 @@
       }
     },
     {
-      "op_id": "OP0036",
+      "op_id": "OP0039",
       "page_id": "S004",
       "kind": "set_notes",
       "element_id": null,
@@ -755,7 +818,7 @@
       }
     },
     {
-      "op_id": "OP0037",
+      "op_id": "OP0040",
       "page_id": "S005",
       "kind": "add_slide",
       "element_id": null,
@@ -769,7 +832,7 @@
       }
     },
     {
-      "op_id": "OP0038",
+      "op_id": "OP0041",
       "page_id": "S005",
       "kind": "add_shape",
       "element_id": "accent_divider",
@@ -790,7 +853,7 @@
       }
     },
     {
-      "op_id": "OP0039",
+      "op_id": "OP0042",
       "page_id": "S005",
       "kind": "add_textbox",
       "element_id": "bullets",
@@ -813,7 +876,7 @@
       }
     },
     {
-      "op_id": "OP0040",
+      "op_id": "OP0043",
       "page_id": "S005",
       "kind": "add_textbox",
       "element_id": "claim",
@@ -836,7 +899,7 @@
       }
     },
     {
-      "op_id": "OP0041",
+      "op_id": "OP0044",
       "page_id": "S005",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -859,7 +922,7 @@
       }
     },
     {
-      "op_id": "OP0042",
+      "op_id": "OP0045",
       "page_id": "S005",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U005",
@@ -885,7 +948,7 @@
       }
     },
     {
-      "op_id": "OP0043",
+      "op_id": "OP0046",
       "page_id": "S005",
       "kind": "set_notes",
       "element_id": null,

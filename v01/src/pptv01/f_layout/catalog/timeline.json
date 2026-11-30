@@ -1,0 +1,152 @@
+{
+  "id": "timeline",
+  "name": "Process Timeline",
+  "description": "Horizontal ordered step sequence for slides with 3 to 5 explicitly sequential phases or chronological milestones.",
+  "use_when": [
+    "page has 3 to 5 semantic groups whose headings explicitly form an ordered step, phase, ordinal, or chronological sequence"
+  ],
+  "avoid_when": [
+    "groups are unordered parallel topics without step/phase/ordinal markers",
+    "page has fewer than 3 or more than 5 groups",
+    "page requires a primary visual canvas"
+  ],
+  "rhythm": "normal",
+  "group_count": null,
+  "min_groups": 3,
+  "max_groups": 5,
+  "slots": [
+    {
+      "slot_id": "title",
+      "kind": "title",
+      "required": true,
+      "font_size_pt": 24.0,
+      "min_chars": 4,
+      "ideal_chars": 37,
+      "max_chars": 68,
+      "min_items": 1,
+      "max_items": 1,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 0.42,
+        "w_in": 12.03,
+        "h_in": 0.95
+      },
+      "anchor": "top",
+      "description": "Assertive slide headline"
+    },
+    {
+      "slot_id": "group_1",
+      "kind": "group",
+      "required": true,
+      "font_size_pt": 13.0,
+      "min_chars": 8,
+      "ideal_chars": 115,
+      "max_chars": 209,
+      "min_items": 1,
+      "max_items": 4,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 1.72,
+        "w_in": 2.26,
+        "h_in": 4.45
+      },
+      "anchor": "upper_middle",
+      "description": "Ordered step 1 heading and points"
+    },
+    {
+      "slot_id": "group_2",
+      "kind": "group",
+      "required": true,
+      "font_size_pt": 13.0,
+      "min_chars": 8,
+      "ideal_chars": 115,
+      "max_chars": 209,
+      "min_items": 1,
+      "max_items": 4,
+      "box": {
+        "x_in": 3.09,
+        "y_in": 1.72,
+        "w_in": 2.26,
+        "h_in": 4.45
+      },
+      "anchor": "upper_middle",
+      "description": "Ordered step 2 heading and points"
+    },
+    {
+      "slot_id": "group_3",
+      "kind": "group",
+      "required": true,
+      "font_size_pt": 13.0,
+      "min_chars": 8,
+      "ideal_chars": 115,
+      "max_chars": 209,
+      "min_items": 1,
+      "max_items": 4,
+      "box": {
+        "x_in": 5.53,
+        "y_in": 1.72,
+        "w_in": 2.26,
+        "h_in": 4.45
+      },
+      "anchor": "upper_middle",
+      "description": "Ordered step 3 heading and points"
+    },
+    {
+      "slot_id": "group_4",
+      "kind": "group",
+      "required": false,
+      "font_size_pt": 13.0,
+      "min_chars": 0,
+      "ideal_chars": 115,
+      "max_chars": 209,
+      "min_items": 0,
+      "max_items": 4,
+      "box": {
+        "x_in": 7.97,
+        "y_in": 1.72,
+        "w_in": 2.26,
+        "h_in": 4.45
+      },
+      "anchor": "upper_middle",
+      "description": "Optional ordered step 4 heading and points"
+    },
+    {
+      "slot_id": "group_5",
+      "kind": "group",
+      "required": false,
+      "font_size_pt": 13.0,
+      "min_chars": 0,
+      "ideal_chars": 115,
+      "max_chars": 209,
+      "min_items": 0,
+      "max_items": 4,
+      "box": {
+        "x_in": 10.41,
+        "y_in": 1.72,
+        "w_in": 2.26,
+        "h_in": 4.45
+      },
+      "anchor": "upper_middle",
+      "description": "Optional ordered step 5 heading and points"
+    },
+    {
+      "slot_id": "citation",
+      "kind": "citation",
+      "required": false,
+      "font_size_pt": 11.0,
+      "min_chars": 0,
+      "ideal_chars": 41,
+      "max_chars": 75,
+      "min_items": 0,
+      "max_items": 4,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 6.55,
+        "w_in": 12.03,
+        "h_in": 0.48
+      },
+      "anchor": "top",
+      "description": "Optional bottom citation strip"
+    }
+  ]
+}

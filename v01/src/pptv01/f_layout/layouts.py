@@ -164,10 +164,15 @@ def eligible_layouts_for_page(
     elif has_vis:
         elig = ["media_text", "full_visual"]
     else:
+        from .select import is_ordered_step_groups
         if len(groups) == 2:
             elig.append("two_column")
         elif len(groups) == 3:
             elig.append("three_card")
+        elif len(groups) == 4:
+            elig.append("four_card")
+        if is_ordered_step_groups(groups):
+            elig.append("timeline")
         elig.extend(["bullets", "statement"])
     return {lid: 1.0 for lid in dict.fromkeys(elig)}
 
@@ -607,9 +612,15 @@ def compile_layout(
             row_h = round(min(avail_card_max, max(max_card_h, min(2.92, max_card_h + 0.85) if free_band >= 4.20 else max_card_h)), 3)
             row_y = round(band_start + min(1.18, max(0.0, (free_band - row_h) * 0.50)), 3) if group_data[0][0].anchor == "upper_middle" else round(ref_box.y_in, 3)
 
+            if spec.id == "timeline":
+                n_steps = len(group_data)
+                gap_t = 0.22 if n_steps <= 4 else 0.18
+                step_w = round((GRID_USABLE_W - gap_t * (n_steps - 1)) / n_steps, 3)
+                elements.append(_shape_el("timeline_rail", GRID_MARGIN_X, round(row_y - 0.14, 3), GRID_USABLE_W, 0.05, theme.accent, theme.accent, "timeline_rail", z=1))
             for g_idx, (sl, h_txt, b_txt, h_pt, b_pt) in enumerate(group_data, 1):
-                bx, bw = sl.box.x_in, sl.box.w_in
-                inner_x, inner_w = round(bx + 0.18, 3), round(bw - 0.36, 3)
+                bx, bw = (round(GRID_MARGIN_X + (g_idx - 1) * (step_w + gap_t), 3), step_w) if spec.id == "timeline" else (sl.box.x_in, sl.box.w_in)
+                pad_x = 0.14 if spec.id in ("four_card", "timeline") else 0.18
+                inner_x, inner_w = round(bx + pad_x, 3), round(bw - 2 * pad_x, 3)
                 bar_c = theme.primary if g_idx % 2 == 1 else theme.accent
                 elements.extend([
                     _shape_el(f"bg_card_{g_idx}", bx, row_y, bw, row_h, theme.surface_light, theme.stroke, "group_card_bg", z=1),
@@ -754,46 +765,22 @@ def compile_layout(
     elements = _apply_theme_surface(elements, theme, spec.id)
 
     return PageDesignEntry(
-        page_id=page_id,
-        layout_id=spec.id,
-        layout_name=spec.id,
-        canvas_width_in=CANVAS_W_IN,
-        canvas_height_in=CANVAS_H_IN,
-        elements=elements,
-        preview_path=preview_path,
-        notes="; ".join(notes_list),
+        page_id=page_id, layout_id=spec.id, layout_name=spec.id,
+        canvas_width_in=CANVAS_W_IN, canvas_height_in=CANVAS_H_IN,
+        elements=elements, preview_path=preview_path, notes="; ".join(notes_list),
     )
 
 
 def build_layout_elements(
-    layout_id: str,
-    page: SlidePage,
-    points: Sequence[str],
-    real_visuals: Sequence[SlotItem],
-    placeholders: Sequence[SlotItem],
-    citations: Sequence[str],
-    notes: list[str],
-    *,
-    concise: bool = False,
-    theme: ThemeTokens = ACADEMIC_DEFAULT_THEME,
-    slot_map: Mapping[str, Any] | None = None,
-    allow_sparse: bool = True,
+    layout_id: str, page: SlidePage, points: Sequence[str], real_visuals: Sequence[SlotItem],
+    placeholders: Sequence[SlotItem], citations: Sequence[str], notes: list[str], *,
+    concise: bool = False, theme: ThemeTokens = ACADEMIC_DEFAULT_THEME,
+    slot_map: Mapping[str, Any] | None = None, allow_sparse: bool = True,
 ) -> list[DesignElement]:
     """Build elements for ``layout_id`` via the single data-driven ``compile_layout`` compiler."""
     del concise, allow_sparse
     from .select import _default_slot_map_for_layout
-
     spec = get_catalog_layout(layout_id)
     eff_page = page.model_copy(update={"key_points": list(points)})
     eff_map = slot_map if slot_map is not None else _default_slot_map_for_layout(eff_page, spec, real_visuals)
-    entry = compile_layout(
-        spec,
-        eff_map,
-        theme,
-        page=eff_page,
-        real_visuals=real_visuals,
-        placeholders=placeholders,
-        citations=citations,
-        notes=notes,
-    )
-    return list(entry.elements)
+    return list(compile_layout(spec, eff_map, theme, page=eff_page, real_visuals=real_visuals, placeholders=placeholders, citations=citations, notes=notes).elements)

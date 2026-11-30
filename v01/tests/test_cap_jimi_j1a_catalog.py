@@ -23,10 +23,10 @@ from pptv01.f_layout.catalog import (
 V01_ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_j1a_catalog_has_exact_8_core_layouts_and_valid_schema():
+def test_j1a_catalog_has_exact_10_core_layouts_and_valid_schema():
     cat = load_catalog()
     assert tuple(sorted(cat)) == tuple(sorted(CATALOG_LAYOUT_IDS))
-    assert len(cat) == 8
+    assert len(cat) == 10
 
     for lid, spec in cat.items():
         assert spec.id == lid
@@ -34,7 +34,11 @@ def test_j1a_catalog_has_exact_8_core_layouts_and_valid_schema():
         assert spec.use_when and spec.avoid_when
         group_slots = [s for s in spec.slots if s.kind == "group"]
         if spec.group_count is None:
-            assert len(group_slots) == 0
+            if spec.min_groups is not None and spec.max_groups is not None:
+                assert len(group_slots) == spec.max_groups
+                assert sum(1 for s in group_slots if s.required) == spec.min_groups
+            else:
+                assert len(group_slots) == 0
         else:
             assert len(group_slots) == spec.group_count
         # Non-overlapping slot boxes inside every catalog layout
@@ -46,6 +50,9 @@ def test_j1a_catalog_has_exact_8_core_layouts_and_valid_schema():
 
     assert cat["two_column"].group_count == 2
     assert cat["three_card"].group_count == 3
+    assert cat["four_card"].group_count == 4
+    assert cat["timeline"].group_count is None
+    assert cat["timeline"].min_groups == 3 and cat["timeline"].max_groups == 5
 
 
 def test_j1a_hand_filled_capacity_is_rejected():

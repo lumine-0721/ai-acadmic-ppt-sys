@@ -80,7 +80,7 @@ def test_j1c_compile_layout_compiles_all_8_catalog_layouts_and_aligns_group_row_
     assert cards[0].h_in == cards[1].h_in
     assert cards[0].h_in < spec.group_slots[0].box.h_in  # bounded intrinsic height, not stretched to full 4.5in
 
-    # Verify all 8 catalog layouts compile cleanly with every theme token bundle
+    # Verify all 10 catalog layouts compile cleanly with every theme token bundle
     for lid in CATALOG_LAYOUT_IDS:
         sp_spec = get_catalog_layout(lid)
         smap = {"title": "学术演示标准标题测试"}
@@ -94,6 +94,12 @@ def test_j1c_compile_layout_compiles_all_8_catalog_layouts_and_aligns_group_row_
         elif lid == "three_card":
             for i in (1, 2, 3):
                 smap[f"group_{i}"] = {"heading": f"卡片 {i}", "points": [f"核心结论条目 {i}"]}
+        elif lid == "four_card":
+            for i in (1, 2, 3, 4):
+                smap[f"group_{i}"] = {"heading": f"维度 {i}", "points": [f"关键指标条目 {i}"]}
+        elif lid == "timeline":
+            for i in (1, 2, 3, 4):
+                smap[f"group_{i}"] = {"heading": f"阶段{i}：关键节点", "points": [f"阶段{i}执行成果"]}
         elif lid == "media_text":
             smap["body"] = ["右侧文字要点紧扣左侧实景图"]
         for theme in (ACADEMIC_DEFAULT_THEME, THEMES["tech-indigo"], THEMES["warm-espresso"]):

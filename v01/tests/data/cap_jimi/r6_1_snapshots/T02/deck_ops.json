@@ -448,6 +448,69 @@
       "op_id": "OP0022",
       "page_id": "S003",
       "kind": "add_shape",
+      "element_id": "accent_card_1",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "accent_card_1",
+        "shape_type": "rounded_rectangle",
+        "x_in": 0.65,
+        "y_in": 2.462,
+        "w_in": 3.863,
+        "h_in": 0.07,
+        "fill_hex": "#1B365D",
+        "line_hex": "#1B365D",
+        "role": "group_card_accent",
+        "z_index": 1
+      }
+    },
+    {
+      "op_id": "OP0023",
+      "page_id": "S003",
+      "kind": "add_shape",
+      "element_id": "accent_card_2",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "accent_card_2",
+        "shape_type": "rounded_rectangle",
+        "x_in": 4.733,
+        "y_in": 2.462,
+        "w_in": 3.863,
+        "h_in": 0.07,
+        "fill_hex": "#0284C7",
+        "line_hex": "#0284C7",
+        "role": "group_card_accent",
+        "z_index": 1
+      }
+    },
+    {
+      "op_id": "OP0024",
+      "page_id": "S003",
+      "kind": "add_shape",
+      "element_id": "accent_card_3",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "accent_card_3",
+        "shape_type": "rounded_rectangle",
+        "x_in": 8.816,
+        "y_in": 2.462,
+        "w_in": 3.863,
+        "h_in": 0.07,
+        "fill_hex": "#1B365D",
+        "line_hex": "#1B365D",
+        "role": "group_card_accent",
+        "z_index": 1
+      }
+    },
+    {
+      "op_id": "OP0025",
+      "page_id": "S003",
+      "kind": "add_shape",
       "element_id": "accent_divider",
       "asset_id": null,
       "request_id": null,
@@ -466,139 +529,160 @@
       }
     },
     {
-      "op_id": "OP0023",
-      "page_id": "S003",
-      "kind": "add_shape",
-      "element_id": "accent_row_1",
-      "asset_id": null,
-      "request_id": null,
-      "source_refs": [],
-      "params": {
-        "shape_name": "accent_row_1",
-        "shape_type": "rectangle",
-        "x_in": 0.75,
-        "y_in": 2.336,
-        "w_in": 0.08,
-        "h_in": 0.62,
-        "fill_hex": "#0284C7",
-        "line_hex": "#0284C7",
-        "role": "row_accent",
-        "z_index": 1
-      }
-    },
-    {
-      "op_id": "OP0024",
-      "page_id": "S003",
-      "kind": "add_shape",
-      "element_id": "accent_row_2",
-      "asset_id": null,
-      "request_id": null,
-      "source_refs": [],
-      "params": {
-        "shape_name": "accent_row_2",
-        "shape_type": "rectangle",
-        "x_in": 0.75,
-        "y_in": 3.376,
-        "w_in": 0.08,
-        "h_in": 0.62,
-        "fill_hex": "#0284C7",
-        "line_hex": "#0284C7",
-        "role": "row_accent",
-        "z_index": 1
-      }
-    },
-    {
-      "op_id": "OP0025",
-      "page_id": "S003",
-      "kind": "add_shape",
-      "element_id": "accent_row_3",
-      "asset_id": null,
-      "request_id": null,
-      "source_refs": [],
-      "params": {
-        "shape_name": "accent_row_3",
-        "shape_type": "rectangle",
-        "x_in": 0.75,
-        "y_in": 4.416,
-        "w_in": 0.08,
-        "h_in": 0.62,
-        "fill_hex": "#0284C7",
-        "line_hex": "#0284C7",
-        "role": "row_accent",
-        "z_index": 1
-      }
-    },
-    {
       "op_id": "OP0026",
       "page_id": "S003",
-      "kind": "add_textbox",
-      "element_id": "bullets",
+      "kind": "add_shape",
+      "element_id": "bg_card_1",
       "asset_id": null,
       "request_id": null,
       "source_refs": [],
       "params": {
-        "shape_name": "bullets",
-        "text": "• 地表材料与植被、水体的差异",
-        "x_in": 0.97,
-        "y_in": 2.236,
-        "w_in": 11.57,
-        "h_in": 0.82,
-        "font": "Microsoft YaHei",
-        "font_size_pt": 16.0,
-        "bold": false,
-        "color_hex": "#0F172A",
-        "align": "left",
-        "role": "slot_items"
+        "shape_name": "bg_card_1",
+        "shape_type": "rounded_rectangle",
+        "x_in": 0.65,
+        "y_in": 2.462,
+        "w_in": 3.863,
+        "h_in": 2.53,
+        "fill_hex": "#F8FAFC",
+        "line_hex": "#CBD5E1",
+        "role": "group_card_bg",
+        "z_index": 1
       }
     },
     {
       "op_id": "OP0027",
       "page_id": "S003",
-      "kind": "add_textbox",
-      "element_id": "bullets_2",
+      "kind": "add_shape",
+      "element_id": "bg_card_2",
       "asset_id": null,
       "request_id": null,
       "source_refs": [],
       "params": {
-        "shape_name": "bullets_2",
-        "text": "• 人为排热",
-        "x_in": 0.97,
-        "y_in": 3.276,
-        "w_in": 11.57,
-        "h_in": 0.82,
-        "font": "Microsoft YaHei",
-        "font_size_pt": 16.0,
-        "bold": false,
-        "color_hex": "#0F172A",
-        "align": "left",
-        "role": "slot_items"
+        "shape_name": "bg_card_2",
+        "shape_type": "rounded_rectangle",
+        "x_in": 4.733,
+        "y_in": 2.462,
+        "w_in": 3.863,
+        "h_in": 2.53,
+        "fill_hex": "#F8FAFC",
+        "line_hex": "#CBD5E1",
+        "role": "group_card_bg",
+        "z_index": 1
       }
     },
     {
       "op_id": "OP0028",
       "page_id": "S003",
-      "kind": "add_textbox",
-      "element_id": "bullets_3",
+      "kind": "add_shape",
+      "element_id": "bg_card_3",
       "asset_id": null,
       "request_id": null,
       "source_refs": [],
       "params": {
-        "shape_name": "bullets_3",
-        "text": "• 城市形态影响通风与散热",
-        "x_in": 0.97,
-        "y_in": 4.316,
-        "w_in": 11.57,
-        "h_in": 0.82,
-        "font": "Microsoft YaHei",
-        "font_size_pt": 16.0,
-        "bold": false,
-        "color_hex": "#0F172A",
-        "align": "left",
-        "role": "slot_items"
+        "shape_name": "bg_card_3",
+        "shape_type": "rounded_rectangle",
+        "x_in": 8.816,
+        "y_in": 2.462,
+        "w_in": 3.863,
+        "h_in": 2.53,
+        "fill_hex": "#F8FAFC",
+        "line_hex": "#CBD5E1",
+        "role": "group_card_bg",
+        "z_index": 1
       }
     },
     {
       "op_id": "OP0029",
+      "page_id": "S003",
+      "kind": "add_shape",
+      "element_id": "timeline_rail",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "timeline_rail",
+        "shape_type": "rectangle",
+        "x_in": 0.65,
+        "y_in": 2.322,
+        "w_in": 12.03,
+        "h_in": 0.05,
+        "fill_hex": "#0284C7",
+        "line_hex": "#0284C7",
+        "role": "timeline_rail",
+        "z_index": 1
+      }
+    },
+    {
+      "op_id": "OP0030",
+      "page_id": "S003",
+      "kind": "add_textbox",
+      "element_id": "group_1_body",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "group_1_body",
+        "text": "• 地表材料与植被、水体的差异",
+        "x_in": 0.79,
+        "y_in": 2.702,
+        "w_in": 3.583,
+        "h_in": 2.19,
+        "font": "Microsoft YaHei",
+        "font_size_pt": 20.0,
+        "bold": false,
+        "color_hex": "#0F172A",
+        "align": "left",
+        "role": "group_bullets"
+      }
+    },
+    {
+      "op_id": "OP0031",
+      "page_id": "S003",
+      "kind": "add_textbox",
+      "element_id": "group_2_body",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "group_2_body",
+        "text": "• 人为排热",
+        "x_in": 4.873,
+        "y_in": 2.702,
+        "w_in": 3.583,
+        "h_in": 2.19,
+        "font": "Microsoft YaHei",
+        "font_size_pt": 20.0,
+        "bold": false,
+        "color_hex": "#0F172A",
+        "align": "left",
+        "role": "group_bullets"
+      }
+    },
+    {
+      "op_id": "OP0032",
+      "page_id": "S003",
+      "kind": "add_textbox",
+      "element_id": "group_3_body",
+      "asset_id": null,
+      "request_id": null,
+      "source_refs": [],
+      "params": {
+        "shape_name": "group_3_body",
+        "text": "• 城市形态影响通风与散热",
+        "x_in": 8.956,
+        "y_in": 2.702,
+        "w_in": 3.583,
+        "h_in": 2.19,
+        "font": "Microsoft YaHei",
+        "font_size_pt": 20.0,
+        "bold": false,
+        "color_hex": "#0F172A",
+        "align": "left",
+        "role": "group_bullets"
+      }
+    },
+    {
+      "op_id": "OP0033",
       "page_id": "S003",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -621,7 +705,7 @@
       }
     },
     {
-      "op_id": "OP0030",
+      "op_id": "OP0034",
       "page_id": "S003",
       "kind": "add_textbox",
       "element_id": "footer",
@@ -644,7 +728,7 @@
       }
     },
     {
-      "op_id": "OP0031",
+      "op_id": "OP0035",
       "page_id": "S003",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U003",
@@ -670,7 +754,7 @@
       }
     },
     {
-      "op_id": "OP0032",
+      "op_id": "OP0036",
       "page_id": "S003",
       "kind": "set_notes",
       "element_id": null,
@@ -684,7 +768,7 @@
       }
     },
     {
-      "op_id": "OP0033",
+      "op_id": "OP0037",
       "page_id": "S004",
       "kind": "add_slide",
       "element_id": null,
@@ -698,7 +782,7 @@
       }
     },
     {
-      "op_id": "OP0034",
+      "op_id": "OP0038",
       "page_id": "S004",
       "kind": "add_shape",
       "element_id": "bg_hero",
@@ -719,7 +803,7 @@
       }
     },
     {
-      "op_id": "OP0035",
+      "op_id": "OP0039",
       "page_id": "S004",
       "kind": "add_shape",
       "element_id": "accent_bar",
@@ -740,7 +824,7 @@
       }
     },
     {
-      "op_id": "OP0036",
+      "op_id": "OP0040",
       "page_id": "S004",
       "kind": "add_textbox",
       "element_id": "lead",
@@ -763,7 +847,7 @@
       }
     },
     {
-      "op_id": "OP0037",
+      "op_id": "OP0041",
       "page_id": "S004",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -786,7 +870,7 @@
       }
     },
     {
-      "op_id": "OP0038",
+      "op_id": "OP0042",
       "page_id": "S004",
       "kind": "add_textbox",
       "element_id": "footer",
@@ -809,7 +893,7 @@
       }
     },
     {
-      "op_id": "OP0039",
+      "op_id": "OP0043",
       "page_id": "S004",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U004",
@@ -835,7 +919,7 @@
       }
     },
     {
-      "op_id": "OP0040",
+      "op_id": "OP0044",
       "page_id": "S004",
       "kind": "set_notes",
       "element_id": null,
@@ -849,7 +933,7 @@
       }
     },
     {
-      "op_id": "OP0041",
+      "op_id": "OP0045",
       "page_id": "S005",
       "kind": "add_slide",
       "element_id": null,
@@ -863,7 +947,7 @@
       }
     },
     {
-      "op_id": "OP0042",
+      "op_id": "OP0046",
       "page_id": "S005",
       "kind": "add_shape",
       "element_id": "accent_divider",
@@ -884,7 +968,7 @@
       }
     },
     {
-      "op_id": "OP0043",
+      "op_id": "OP0047",
       "page_id": "S005",
       "kind": "add_textbox",
       "element_id": "bullets",
@@ -907,7 +991,7 @@
       }
     },
     {
-      "op_id": "OP0044",
+      "op_id": "OP0048",
       "page_id": "S005",
       "kind": "add_textbox",
       "element_id": "claim",
@@ -930,7 +1014,7 @@
       }
     },
     {
-      "op_id": "OP0045",
+      "op_id": "OP0049",
       "page_id": "S005",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -953,7 +1037,7 @@
       }
     },
     {
-      "op_id": "OP0046",
+      "op_id": "OP0050",
       "page_id": "S005",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U005",
@@ -979,7 +1063,7 @@
       }
     },
     {
-      "op_id": "OP0047",
+      "op_id": "OP0051",
       "page_id": "S005",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U006",
@@ -1005,7 +1089,7 @@
       }
     },
     {
-      "op_id": "OP0048",
+      "op_id": "OP0052",
       "page_id": "S005",
       "kind": "set_notes",
       "element_id": null,
@@ -1017,7 +1101,7 @@
       }
     },
     {
-      "op_id": "OP0049",
+      "op_id": "OP0053",
       "page_id": "S006",
       "kind": "add_slide",
       "element_id": null,
@@ -1031,7 +1115,7 @@
       }
     },
     {
-      "op_id": "OP0050",
+      "op_id": "OP0054",
       "page_id": "S006",
       "kind": "add_shape",
       "element_id": "accent_divider",
@@ -1052,7 +1136,7 @@
       }
     },
     {
-      "op_id": "OP0051",
+      "op_id": "OP0055",
       "page_id": "S006",
       "kind": "add_textbox",
       "element_id": "bullets",
@@ -1075,7 +1159,7 @@
       }
     },
     {
-      "op_id": "OP0052",
+      "op_id": "OP0056",
       "page_id": "S006",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -1098,7 +1182,7 @@
       }
     },
     {
-      "op_id": "OP0053",
+      "op_id": "OP0057",
       "page_id": "S006",
       "kind": "add_picture",
       "element_id": "vis_1",
@@ -1118,7 +1202,7 @@
       }
     },
     {
-      "op_id": "OP0054",
+      "op_id": "OP0058",
       "page_id": "S006",
       "kind": "set_alt_text",
       "element_id": "vis_1",
@@ -1134,7 +1218,7 @@
       }
     },
     {
-      "op_id": "OP0055",
+      "op_id": "OP0059",
       "page_id": "S006",
       "kind": "add_picture",
       "element_id": "vis_2",
@@ -1154,7 +1238,7 @@
       }
     },
     {
-      "op_id": "OP0056",
+      "op_id": "OP0060",
       "page_id": "S006",
       "kind": "set_alt_text",
       "element_id": "vis_2",
@@ -1170,7 +1254,7 @@
       }
     },
     {
-      "op_id": "OP0057",
+      "op_id": "OP0061",
       "page_id": "S006",
       "kind": "add_textbox",
       "element_id": "cap_1",
@@ -1193,7 +1277,7 @@
       }
     },
     {
-      "op_id": "OP0058",
+      "op_id": "OP0062",
       "page_id": "S006",
       "kind": "add_textbox",
       "element_id": "cap_2",
@@ -1216,7 +1300,7 @@
       }
     },
     {
-      "op_id": "OP0059",
+      "op_id": "OP0063",
       "page_id": "S006",
       "kind": "set_notes",
       "element_id": null,
@@ -1231,7 +1315,7 @@
       }
     },
     {
-      "op_id": "OP0060",
+      "op_id": "OP0064",
       "page_id": "S007",
       "kind": "add_slide",
       "element_id": null,
@@ -1245,7 +1329,7 @@
       }
     },
     {
-      "op_id": "OP0061",
+      "op_id": "OP0065",
       "page_id": "S007",
       "kind": "add_shape",
       "element_id": "accent_divider",
@@ -1266,7 +1350,7 @@
       }
     },
     {
-      "op_id": "OP0062",
+      "op_id": "OP0066",
       "page_id": "S007",
       "kind": "add_textbox",
       "element_id": "bullets",
@@ -1289,7 +1373,7 @@
       }
     },
     {
-      "op_id": "OP0063",
+      "op_id": "OP0067",
       "page_id": "S007",
       "kind": "add_textbox",
       "element_id": "claim",
@@ -1312,7 +1396,7 @@
       }
     },
     {
-      "op_id": "OP0064",
+      "op_id": "OP0068",
       "page_id": "S007",
       "kind": "set_placeholder_text",
       "element_id": "title",
@@ -1335,7 +1419,7 @@
       }
     },
     {
-      "op_id": "OP0065",
+      "op_id": "OP0069",
       "page_id": "S007",
       "kind": "add_placeholder_box",
       "element_id": "PLACEHOLDER_U007",
@@ -1361,7 +1445,7 @@
       }
     },
     {
-      "op_id": "OP0066",
+      "op_id": "OP0070",
       "page_id": "S007",
       "kind": "set_notes",
       "element_id": null,

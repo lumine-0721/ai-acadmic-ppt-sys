@@ -2,7 +2,7 @@
 #   - presenton/presenton (Apache-2.0): templates/presentation_layout.py (to_string(with_schema=True))
 #   - hugohe3/ppt-master (MIT): presentation_core roster, page_rhythm, slot capacity rules
 #   - SlideSpeak/slide-design-skill (MIT): layout-fit-model declarative slot contracts
-"""Data-driven 8-layout catalog with formula-derived slot capacities (Stage F, J1a)."""
+"""Data-driven 10-layout catalog with formula-derived slot capacities (Stage F, J1a + R3)."""
 
 from __future__ import annotations
 
@@ -30,6 +30,8 @@ CATALOG_LAYOUT_IDS: tuple[str, ...] = (
     "bullets",
     "two_column",
     "three_card",
+    "four_card",
+    "timeline",
     "media_text",
     "full_visual",
 )
@@ -42,20 +44,23 @@ VALID_ANCHORS: frozenset[str] = frozenset({"top", "upper_middle"})
 VISUAL_SLOT_KINDS: frozenset[str] = frozenset({"image", "chart", "table"})
 TEXT_SLOT_KINDS: frozenset[str] = VALID_SLOT_KINDS - VISUAL_SLOT_KINDS
 
-# Legacy layout IDs mapped to the 8 core catalog IDs for backward compatibility with existing fixtures/gates.
+# Legacy layout IDs mapped to the 10 core catalog IDs for backward compatibility with existing fixtures/gates.
 CATALOG_LEGACY_ALIASES: dict[str, str] = {
     "section": "section_divider",
     "quote": "statement",
     "hero-statement": "statement",
     "big-number": "statement",
     "single-column": "bullets",
-    "timeline": "bullets",
     "needs-input-list": "bullets",
     "two-content": "two_column",
     "comparison": "two_column",
     "two-cols": "two_column",
     "two-cols-header": "two_column",
     "three-card": "three_card",
+    "four-card": "four_card",
+    "column_4": "four_card",
+    "process_timeline": "timeline",
+    "process-timeline": "timeline",
     "image-left": "media_text",
     "image-right": "media_text",
     "full-bleed": "full_visual",
@@ -103,6 +108,8 @@ class CatalogLayoutSpec:
     rhythm: str
     group_count: int | None
     slots: tuple[CatalogSlotSpec, ...]
+    min_groups: int | None = None
+    max_groups: int | None = None
 
     @property
     def primary_content_slots(self) -> tuple[CatalogSlotSpec, ...]:
@@ -314,8 +321,33 @@ def validate_catalog_dict(raw: Mapping[str, Any], *, source: str = "<catalog>") 
         )
 
     n_group_slots = sum(1 for sl in slots if sl.kind == "group")
+    req_group_slots = sum(1 for sl in slots if sl.kind == "group" and sl.required)
+    raw_min_g = raw.get("min_groups")
+    raw_max_g = raw.get("max_groups")
+    min_groups: int | None = None
+    max_groups: int | None = None
+    if raw_min_g is not None or raw_max_g is not None:
+        if (
+            not isinstance(raw_min_g, int)
+            or isinstance(raw_min_g, bool)
+            or not isinstance(raw_max_g, int)
+            or isinstance(raw_max_g, bool)
+            or raw_min_g < 1
+            or raw_max_g < raw_min_g
+        ):
+            raise CatalogValidationError(
+                f"{source} ({lid}): min_groups/max_groups must be valid integers with 1 <= min_groups <= max_groups"
+            )
+        min_groups, max_groups = raw_min_g, raw_max_g
+
     if group_count is None:
-        if n_group_slots != 0:
+        if min_groups is not None and max_groups is not None:
+            if n_group_slots != max_groups or req_group_slots != min_groups:
+                raise CatalogValidationError(
+                    f"{source} ({lid}): ranged group layout requires {max_groups} group slots "
+                    f"({min_groups} required), got {n_group_slots} ({req_group_slots} required)"
+                )
+        elif n_group_slots != 0:
             raise CatalogValidationError(f"{source} ({lid}): group_count is null but found {n_group_slots} group slot(s)")
     elif n_group_slots != group_count:
         raise CatalogValidationError(
@@ -331,6 +363,8 @@ def validate_catalog_dict(raw: Mapping[str, Any], *, source: str = "<catalog>") 
         rhythm=rhythm,
         group_count=group_count,
         slots=tuple(slots),
+        min_groups=min_groups,
+        max_groups=max_groups,
     )
 
 
@@ -389,12 +423,18 @@ def format_catalog_for_prompt(
     blocks: list[str] = []
     for idx, lid in enumerate(ordered_ids):
         spec = cat[lid]
+        if spec.group_count is not None:
+            grp_desc = str(spec.group_count)
+        elif spec.min_groups is not None and spec.max_groups is not None:
+            grp_desc = f"{spec.min_groups}..{spec.max_groups} (ordered steps only)"
+        else:
+            grp_desc = "null"
         lines = [
             f"### Slide Layout: {idx}",
             f"- Id: {spec.id}",
             f"- Name: {spec.name}",
             f"- Description: {spec.description}",
-            f"- Rhythm: {spec.rhythm} | group_count: {spec.group_count if spec.group_count is not None else 'null'}",
+            f"- Rhythm: {spec.rhythm} | group_count: {grp_desc}",
             f"- Use when: {'; '.join(spec.use_when)}",
             f"- Avoid when: {'; '.join(spec.avoid_when)}",
         ]
