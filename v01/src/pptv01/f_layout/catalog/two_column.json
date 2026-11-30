@@ -1,0 +1,92 @@
+{
+  "id": "two_column",
+  "name": "Two Column Comparison",
+  "description": "Two equal-width side-by-side columns dedicated to slides with exactly 2 semantic groups.",
+  "use_when": [
+    "page has exactly 2 semantic groups (comparison, pros/cons, dual factors)"
+  ],
+  "avoid_when": [
+    "page has 0, 1, or 3+ groups",
+    "page requires a primary visual canvas"
+  ],
+  "rhythm": "dense",
+  "group_count": 2,
+  "slots": [
+    {
+      "slot_id": "title",
+      "kind": "title",
+      "required": true,
+      "font_size_pt": 24.0,
+      "min_chars": 4,
+      "ideal_chars": 37,
+      "max_chars": 68,
+      "min_items": 1,
+      "max_items": 1,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 0.42,
+        "w_in": 12.03,
+        "h_in": 0.95
+      },
+      "anchor": "top",
+      "description": "Assertive slide headline"
+    },
+    {
+      "slot_id": "group_1",
+      "kind": "group",
+      "required": true,
+      "font_size_pt": 15.0,
+      "min_chars": 8,
+      "ideal_chars": 243,
+      "max_chars": 442,
+      "min_items": 1,
+      "max_items": 4,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 1.68,
+        "w_in": 5.8,
+        "h_in": 4.5
+      },
+      "anchor": "upper_middle",
+      "description": "First semantic group heading and points"
+    },
+    {
+      "slot_id": "group_2",
+      "kind": "group",
+      "required": true,
+      "font_size_pt": 15.0,
+      "min_chars": 8,
+      "ideal_chars": 243,
+      "max_chars": 442,
+      "min_items": 1,
+      "max_items": 4,
+      "box": {
+        "x_in": 6.88,
+        "y_in": 1.68,
+        "w_in": 5.8,
+        "h_in": 4.5
+      },
+      "anchor": "upper_middle",
+      "description": "Second semantic group heading and points"
+    },
+    {
+      "slot_id": "citation",
+      "kind": "citation",
+      "required": false,
+      "font_size_pt": 11.0,
+      "min_chars": 0,
+      "ideal_chars": 41,
+      "max_chars": 75,
+      "min_items": 0,
+      "max_items": 4,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 6.55,
+        "w_in": 12.03,
+        "h_in": 0.48
+      },
+      "anchor": "top",
+      "description": "Optional bottom citation strip"
+    }
+  ]
+}

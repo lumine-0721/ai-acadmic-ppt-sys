@@ -218,7 +218,7 @@ def fit_text_to_box(
 # ------------------------------------------------------------------ Layout Capacity Contracts
 @dataclass(frozen=True)
 class LayoutCapacitySpec:
-    """Declarative slot capacity, layout family, eligibility constraints, and fallback policy."""
+    """Declarative slot capacity, layout family, rhythm, and visual constraints derived from catalog JSON."""
 
     layout_id: str
     family: str
@@ -227,173 +227,60 @@ class LayoutCapacitySpec:
     max_points: int
     min_visuals: int = 0
     max_visuals: int = 4
+    rhythm: str = "normal"
+    group_count: int | None = None
+    max_chars: int = 0
     requires_sourced_number: bool = False
     requires_two_sided_points: int = 0
     requires_ordered_steps: int = 0
     supports_sparse: bool = False
-    fallback_layout: str = "quote"
+    fallback_layout: str = "bullets"
 
 
-LAYOUT_CAPACITY_SPECS: dict[str, LayoutCapacitySpec] = {
-    "cover": LayoutCapacitySpec(
-        layout_id="cover",
-        family="anchor",
-        min_points=1,
-        ideal_points=2,
-        max_points=4,
-        min_visuals=0,
-        max_visuals=2,
-        fallback_layout="section",
-    ),
-    "section": LayoutCapacitySpec(
-        layout_id="section",
-        family="breathing",
-        min_points=1,
-        ideal_points=3,
-        max_points=6,
-        min_visuals=0,
-        max_visuals=2,
-        fallback_layout="quote",
-    ),
-    "quote": LayoutCapacitySpec(
-        layout_id="quote",
-        family="statement",
-        min_points=1,
-        ideal_points=3,
-        max_points=5,
-        min_visuals=0,
-        max_visuals=1,
-        fallback_layout="section",
-    ),
-    "comparison": LayoutCapacitySpec(
-        layout_id="comparison",
-        family="comparison",
-        min_points=4,
-        ideal_points=4,
-        max_points=8,
-        min_visuals=0,
-        max_visuals=4,
-        requires_two_sided_points=2,
-        supports_sparse=True,
-        fallback_layout="quote",
-    ),
-    "big-number": LayoutCapacitySpec(
-        layout_id="big-number",
-        family="data",
-        min_points=2,
-        ideal_points=3,
-        max_points=5,
-        min_visuals=0,
-        max_visuals=1,
-        requires_sourced_number=True,
-        supports_sparse=True,
-        fallback_layout="quote",
-    ),
-    "timeline": LayoutCapacitySpec(
-        layout_id="timeline",
-        family="sequence",
-        min_points=3,
-        ideal_points=4,
-        max_points=6,
-        min_visuals=0,
-        max_visuals=2,
-        requires_ordered_steps=3,
-        supports_sparse=True,
-        fallback_layout="section",
-    ),
-    "image-left": LayoutCapacitySpec(
-        layout_id="image-left",
-        family="visual-split",
-        min_points=1,
-        ideal_points=3,
-        max_points=6,
-        min_visuals=1,
-        max_visuals=4,
-        fallback_layout="section",
-    ),
-    "image-right": LayoutCapacitySpec(
-        layout_id="image-right",
-        family="visual-split",
-        min_points=1,
-        ideal_points=3,
-        max_points=6,
-        min_visuals=1,
-        max_visuals=4,
-        fallback_layout="section",
-    ),
-    "full-bleed": LayoutCapacitySpec(
-        layout_id="full-bleed",
-        family="visual-hero",
-        min_points=1,
-        ideal_points=3,
-        max_points=4,
-        min_visuals=1,
-        max_visuals=1,
-        fallback_layout="image-right",
-    ),
-    "needs-input-list": LayoutCapacitySpec(
-        layout_id="needs-input-list",
-        family="appendix",
-        min_points=1,
-        ideal_points=3,
-        max_points=6,
-        min_visuals=0,
-        max_visuals=0,
-        fallback_layout="section",
-    ),
-    "two-content": LayoutCapacitySpec(
-        layout_id="two-content",
-        family="two-column",
-        min_points=2,
-        ideal_points=4,
-        max_points=8,
-        min_visuals=0,
-        max_visuals=2,
-        supports_sparse=True,
-        fallback_layout="hero-statement",
-    ),
-    "three-card": LayoutCapacitySpec(
-        layout_id="three-card",
-        family="cards",
-        min_points=3,
-        ideal_points=3,
-        max_points=7,
-        min_visuals=0,
-        max_visuals=0,
-        supports_sparse=True,
-        fallback_layout="two-content",
-    ),
-    "hero-statement": LayoutCapacitySpec(
-        layout_id="hero-statement",
-        family="hero-text",
-        min_points=2,
-        ideal_points=3,
-        max_points=5,
-        min_visuals=0,
-        max_visuals=1,
-        supports_sparse=True,
-        fallback_layout="single-column",
-    ),
-    "single-column": LayoutCapacitySpec(
-        layout_id="single-column",
-        family="single-column",
-        min_points=2,
-        ideal_points=3,
-        max_points=6,
-        min_visuals=0,
-        max_visuals=0,
-        supports_sparse=True,
-        fallback_layout="hero-statement",
-    ),
-}
+def _spec_from_catalog(cat_spec) -> LayoutCapacitySpec:
+    content_slots = [s for s in cat_spec.slots if s.kind in {"items", "group", "prose", "line", "stat"}]
+    visual_slots = [s for s in cat_spec.slots if s.kind in {"image", "chart", "table"}]
+    min_pts = sum(s.min_items for s in content_slots if s.required)
+    max_pts = sum(s.max_items for s in content_slots)
+    ideal_pts = max(min_pts, min(max_pts, round((min_pts + max_pts) / 2))) if max_pts else 0
+    min_vis = sum(s.min_items for s in visual_slots if s.required)
+    max_vis = sum(s.max_items for s in visual_slots)
+    return LayoutCapacitySpec(
+        layout_id=cat_spec.id,
+        family=cat_spec.id,
+        min_points=min_pts,
+        ideal_points=ideal_pts,
+        max_points=max(max_pts, 1),
+        min_visuals=min_vis,
+        max_visuals=max_vis,
+        rhythm=cat_spec.rhythm,
+        group_count=cat_spec.group_count,
+        max_chars=cat_spec.max_total_content_chars(),
+        supports_sparse=(cat_spec.rhythm == "breathing"),
+        fallback_layout="bullets",
+    )
+
+
+def _load_capacity_specs() -> dict[str, LayoutCapacitySpec]:
+    from .catalog import load_catalog
+
+    return {lid: _spec_from_catalog(spec) for lid, spec in load_catalog().items()}
+
+
+LAYOUT_CAPACITY_SPECS: dict[str, LayoutCapacitySpec] = _load_capacity_specs()
 
 
 def get_layout_capacity(layout_id: str) -> LayoutCapacitySpec:
-    """Return the declared slot capacity spec for a canonical layout ID."""
+    """Return the declared slot capacity spec for a catalog layout ID (resolving legacy aliases)."""
+    from .catalog import resolve_catalog_id
+
     key = (layout_id or "").strip().lower()
     if key in LAYOUT_CAPACITY_SPECS:
         return LAYOUT_CAPACITY_SPECS[key]
-    return LAYOUT_CAPACITY_SPECS["section"]
+    resolved = resolve_catalog_id(key)
+    if resolved in LAYOUT_CAPACITY_SPECS:
+        return LAYOUT_CAPACITY_SPECS[resolved]
+    return LAYOUT_CAPACITY_SPECS["bullets"]
 
 
 def classify_density(

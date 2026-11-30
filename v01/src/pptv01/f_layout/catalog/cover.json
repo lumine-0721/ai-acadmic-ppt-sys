@@ -1,0 +1,93 @@
+{
+  "id": "cover",
+  "name": "Cover Slide",
+  "description": "Opening title slide anchoring presentation topic, core subtitle, and optional cover image.",
+  "use_when": [
+    "page_role is cover",
+    "opening slide introducing deck topic and audience"
+  ],
+  "avoid_when": [
+    "body content slides with multiple dense points",
+    "grouped comparisons"
+  ],
+  "rhythm": "breathing",
+  "group_count": null,
+  "slots": [
+    {
+      "slot_id": "title",
+      "kind": "title",
+      "required": true,
+      "font_size_pt": 34.0,
+      "min_chars": 2,
+      "ideal_chars": 15,
+      "max_chars": 28,
+      "min_items": 1,
+      "max_items": 1,
+      "box": {
+        "x_in": 0.85,
+        "y_in": 1.9,
+        "w_in": 7.2,
+        "h_in": 1.8
+      },
+      "anchor": "upper_middle",
+      "description": "Deck title or cover headline"
+    },
+    {
+      "slot_id": "subtitle",
+      "kind": "line",
+      "required": false,
+      "font_size_pt": 18.0,
+      "min_chars": 0,
+      "ideal_chars": 45,
+      "max_chars": 81,
+      "min_items": 0,
+      "max_items": 1,
+      "box": {
+        "x_in": 0.85,
+        "y_in": 3.95,
+        "w_in": 7.2,
+        "h_in": 1.25
+      },
+      "anchor": "top",
+      "description": "Optional concise lead line or framing key point"
+    },
+    {
+      "slot_id": "visual",
+      "kind": "image",
+      "required": false,
+      "font_size_pt": 0.0,
+      "min_chars": 0,
+      "ideal_chars": 0,
+      "max_chars": 0,
+      "min_items": 0,
+      "max_items": 1,
+      "box": {
+        "x_in": 8.35,
+        "y_in": 1.6,
+        "w_in": 4.3,
+        "h_in": 4.2
+      },
+      "anchor": "upper_middle",
+      "description": "Optional real cover image when bound"
+    },
+    {
+      "slot_id": "citation",
+      "kind": "citation",
+      "required": false,
+      "font_size_pt": 11.0,
+      "min_chars": 0,
+      "ideal_chars": 40,
+      "max_chars": 73,
+      "min_items": 0,
+      "max_items": 4,
+      "box": {
+        "x_in": 0.85,
+        "y_in": 6.55,
+        "w_in": 11.6,
+        "h_in": 0.48
+      },
+      "anchor": "top",
+      "description": "Optional bottom citation strip"
+    }
+  ]
+}

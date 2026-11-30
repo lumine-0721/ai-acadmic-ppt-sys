@@ -1,0 +1,74 @@
+{
+  "id": "bullets",
+  "name": "Structured Bullets",
+  "description": "Clean single-column bullet layout for linear arguments, sequential steps, or ungrouped key points.",
+  "use_when": [
+    "ungrouped content slide without bound visual",
+    "sequential steps or structured list of 2-6 points"
+  ],
+  "avoid_when": [
+    "page has 2 or 3 explicit semantic groups",
+    "page has a bound image/chart/table"
+  ],
+  "rhythm": "normal",
+  "group_count": null,
+  "slots": [
+    {
+      "slot_id": "title",
+      "kind": "title",
+      "required": true,
+      "font_size_pt": 24.0,
+      "min_chars": 4,
+      "ideal_chars": 37,
+      "max_chars": 68,
+      "min_items": 1,
+      "max_items": 1,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 0.42,
+        "w_in": 12.03,
+        "h_in": 0.95
+      },
+      "anchor": "top",
+      "description": "Assertive slide headline"
+    },
+    {
+      "slot_id": "body",
+      "kind": "items",
+      "required": true,
+      "font_size_pt": 16.0,
+      "min_chars": 8,
+      "ideal_chars": 449,
+      "max_chars": 816,
+      "min_items": 1,
+      "max_items": 6,
+      "box": {
+        "x_in": 0.75,
+        "y_in": 1.65,
+        "w_in": 11.83,
+        "h_in": 4.55
+      },
+      "anchor": "top",
+      "description": "Primary bullet points (verbatim from key_points)"
+    },
+    {
+      "slot_id": "citation",
+      "kind": "citation",
+      "required": false,
+      "font_size_pt": 11.0,
+      "min_chars": 0,
+      "ideal_chars": 41,
+      "max_chars": 75,
+      "min_items": 0,
+      "max_items": 4,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 6.55,
+        "w_in": 12.03,
+        "h_in": 0.48
+      },
+      "anchor": "top",
+      "description": "Optional bottom citation strip"
+    }
+  ]
+}

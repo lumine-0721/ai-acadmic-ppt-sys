@@ -1,0 +1,74 @@
+{
+  "id": "section_divider",
+  "name": "Section Divider",
+  "description": "Breathing transition or closing anchor slide introducing a major section or wrap-up thesis.",
+  "use_when": [
+    "page_role is section or summary/closing anchor",
+    "chapter transition with concise thesis"
+  ],
+  "avoid_when": [
+    "dense multi-group comparisons",
+    "slides with bound charts or photos"
+  ],
+  "rhythm": "breathing",
+  "group_count": null,
+  "slots": [
+    {
+      "slot_id": "title",
+      "kind": "title",
+      "required": true,
+      "font_size_pt": 32.0,
+      "min_chars": 3,
+      "ideal_chars": 26,
+      "max_chars": 48,
+      "min_items": 1,
+      "max_items": 1,
+      "box": {
+        "x_in": 0.9,
+        "y_in": 2.25,
+        "w_in": 11.5,
+        "h_in": 1.6
+      },
+      "anchor": "upper_middle",
+      "description": "Section or closing headline"
+    },
+    {
+      "slot_id": "lead",
+      "kind": "prose",
+      "required": false,
+      "font_size_pt": 17.0,
+      "min_chars": 0,
+      "ideal_chars": 95,
+      "max_chars": 172,
+      "min_items": 0,
+      "max_items": 1,
+      "box": {
+        "x_in": 0.9,
+        "y_in": 4.05,
+        "w_in": 10.6,
+        "h_in": 1.35
+      },
+      "anchor": "top",
+      "description": "Optional framing lead or concise summary takeaways"
+    },
+    {
+      "slot_id": "citation",
+      "kind": "citation",
+      "required": false,
+      "font_size_pt": 11.0,
+      "min_chars": 0,
+      "ideal_chars": 40,
+      "max_chars": 72,
+      "min_items": 0,
+      "max_items": 4,
+      "box": {
+        "x_in": 0.9,
+        "y_in": 6.55,
+        "w_in": 11.5,
+        "h_in": 0.48
+      },
+      "anchor": "top",
+      "description": "Optional bottom citation strip"
+    }
+  ]
+}

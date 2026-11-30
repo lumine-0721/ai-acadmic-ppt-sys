@@ -1,0 +1,94 @@
+{
+  "id": "statement",
+  "name": "Statement Focus",
+  "description": "Breathing focal layout for a single central claim, thesis, or sourced quantitative takeaway.",
+  "use_when": [
+    "page_role is summary or concise single-claim conclusion",
+    "1-2 short key points or headline claim without visual"
+  ],
+  "avoid_when": [
+    "2 or 3 explicit semantic groups",
+    "slides with 4+ detailed bullet points",
+    "slides with real visual assets"
+  ],
+  "rhythm": "breathing",
+  "group_count": null,
+  "slots": [
+    {
+      "slot_id": "title",
+      "kind": "title",
+      "required": true,
+      "font_size_pt": 24.0,
+      "min_chars": 4,
+      "ideal_chars": 37,
+      "max_chars": 68,
+      "min_items": 1,
+      "max_items": 1,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 0.42,
+        "w_in": 12.03,
+        "h_in": 0.95
+      },
+      "anchor": "top",
+      "description": "Assertive slide headline"
+    },
+    {
+      "slot_id": "claim",
+      "kind": "prose",
+      "required": true,
+      "font_size_pt": 22.0,
+      "min_chars": 8,
+      "ideal_chars": 77,
+      "max_chars": 140,
+      "min_items": 1,
+      "max_items": 1,
+      "box": {
+        "x_in": 1.05,
+        "y_in": 1.9,
+        "w_in": 11.2,
+        "h_in": 1.95
+      },
+      "anchor": "upper_middle",
+      "description": "Central conclusion or sourced key statement"
+    },
+    {
+      "slot_id": "support",
+      "kind": "items",
+      "required": false,
+      "font_size_pt": 15.0,
+      "min_chars": 0,
+      "ideal_chars": 196,
+      "max_chars": 357,
+      "min_items": 0,
+      "max_items": 3,
+      "box": {
+        "x_in": 1.05,
+        "y_in": 4.1,
+        "w_in": 11.2,
+        "h_in": 1.95
+      },
+      "anchor": "top",
+      "description": "Optional brief supporting points"
+    },
+    {
+      "slot_id": "citation",
+      "kind": "citation",
+      "required": false,
+      "font_size_pt": 11.0,
+      "min_chars": 0,
+      "ideal_chars": 41,
+      "max_chars": 75,
+      "min_items": 0,
+      "max_items": 4,
+      "box": {
+        "x_in": 0.65,
+        "y_in": 6.55,
+        "w_in": 12.03,
+        "h_in": 0.48
+      },
+      "anchor": "top",
+      "description": "Optional bottom citation strip"
+    }
+  ]
+}
