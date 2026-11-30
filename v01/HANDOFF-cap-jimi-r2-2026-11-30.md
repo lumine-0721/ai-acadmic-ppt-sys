@@ -66,6 +66,9 @@
    - 多样性的做法自己定（例如：规则路径在多个合格版式之间按「和上一页不同、全 deck 尚未用过」优先排序；LLM 路径把 deck 级多样性要求写进 prompt，并在 validator 里对「资格允许却低于目标」报错重问一次）。
    - 新增测试（放 `tests/test_cap_jimi_r2_fixes.py`）：`test_r2_ls_rule_fallback_is_validated`、`test_r2_ls_cover_role_requires_cover_layout`、`test_r2_ls_concise_is_enforced_or_removed`。
 
+7. **图表许可兜底是编造**（小弟 glm-5.3 审查发现，宝特已核 ccecd60）：`g_pptx/stage.py` 约 248 行 `chart_meta.get("license") or "CC BY 4.0"`、`f_layout/stage.py` 约 207 / 209 行 `… or "CC BY 4.0"`——没有许可元数据的图表会在幻灯片上印「CC BY 4.0」，违反「不编数据」红线。**拍板**：没有许可就印「许可：未知（未核实）」并在 `layout_selection.json` / 讲者备注里如实记 `license_missing=true`，不许写任何具体协议名。测试 `test_r2_chart_without_license_is_not_labelled_cc_by`（放 `tests/test_cap_jimi_r2_fixes.py`）。
+8. **其余审查意见（不强制，回执里逐条回应「改了 / 不改及理由」）**：`d_retrieve/stage.py` 约 1066 / 1068 行给 world_bank +0.08、owid +0.02 的自造偏置，没有上游出处；`WorldBankClient.search` 只查本地写死目录、没调 World Bank 指标搜索 API；`tests/test_r6_3_layout_eligibility.py` 约 221 行可读字号下限 17.0→15.0（本包 G25 要求该文件回到 ccecd60 原样，如需改字号下限先找 lumine）；`catalog.py` `derive_slot_capacity` 的常数（0.55 / 0.06 / 0.08）没有上游出处。
+
 ## R1：8 个已复核的 bug + 3 个测试缺口（都在你的区域，已在 ccecd60 上验证过红/绿）
 
 每条都要先写测试看它红，再修到绿；测试统一放 `tests/test_cap_jimi_r2_patches.py`，函数名照下面写。
@@ -205,10 +208,13 @@
 - **G26** [linux] R0-6 `select.py` 三项（兜底过校验、cover 角色硬查、concise）+ R1-9 三个测试缺口
   - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_fixes.py tests/test_cap_jimi_r2_patches.py -k "test_r2_ls_rule_fallback_is_validated or test_r2_ls_cover_role_requires_cover_layout or test_r2_ls_concise_is_enforced_or_removed or test_r2_owid_search_404_recorded_as_no_results or test_r2_occ_cover_with_bullets_not_exempt or test_r2_occ_breathing_over_declared_max_not_exempt"`
   - 预期：`contains:6 passed`
-- **G27** [windows] Windows 清环境全量 pytest exit 0
+- **G27** [linux] R0-7：图表不再兜底印「CC BY 4.0」，且有测试锁住
+  - 命令：`grep -nE 'or "CC BY 4\.0"' v01/src/pptv01/g_pptx/stage.py v01/src/pptv01/f_layout/stage.py; cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_fixes.py -k test_r2_chart_without_license_is_not_labelled_cc_by | grep -q '1 passed' || echo TEST_MISSING_OR_RED`
+  - 预期：`empty`
+- **G28** [windows] Windows 清环境全量 pytest exit 0
   - 命令：`(lumine 机器) .\.venv\Scripts\python.exe -m pytest -o addopts="" -q`
   - 预期：`exit=0`
-- **G28** [demo] Demo C：重跑 smoke T02 或 T26（agent 答案 + `PPTV01_LAYOUT_SELECT=rule`），讲者备注里有 `[n]` 编号和完整参考文献，最后一页备注有全 deck 参考文献表；附 `citations.json`
+- **G29** [demo] Demo C：重跑 smoke T02 或 T26（agent 答案 + `PPTV01_LAYOUT_SELECT=rule`），讲者备注里有 `[n]` 编号和完整参考文献，最后一页备注有全 deck 参考文献表；附 `citations.json`
   - 命令：`(lumine 机器) 见验收一句话`
   - 预期：`contains:citations.json`
 
@@ -216,6 +222,6 @@
 - 合并任何分支；`textcheck.py` / `numerals.py`；Codex 包；新增「参考文献页」（要动 B）；图标库；`.potx` 母版；密封留出集。
 
 ### 停止规则
-- G1–G26 全部 PASS、G27–G28 由 lumine 在 Windows 上确认 → 本包完成。
+- G1–G27 全部 PASS、G28–G29 由 lumine 在 Windows 上确认 → 本包完成。
 - 任一 `[linux]` FAIL → 退回，只修失败的那条。
 - 同一条连续两轮 FAIL，或第 6 轮还没完 → 停下，找 lumine。
