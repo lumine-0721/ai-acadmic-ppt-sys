@@ -1025,14 +1025,15 @@ def _acquire_dataset(ctx: _Ctx, rq: AssetRequirement) -> AssetRecord:
                 if owid_hits:
                     break
             except BackendError as exc:
+                msg = str(exc)
                 ctx.calls.append(
                     SourceCall(
                         backend="our_world_in_data",
                         purpose="dataset search",
                         query=q_txt[:120],
-                        status="error",
+                        status="no_results" if "HTTP 404" in msg else "error",
                         hits=0,
-                        error=str(exc)[:240],
+                        error=msg[:240],
                     )
                 )
 

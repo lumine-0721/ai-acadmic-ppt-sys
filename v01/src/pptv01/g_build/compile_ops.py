@@ -727,12 +727,12 @@ def compile_deck_ops(
                         params={"target_element_id": el.element_id, "shape_name": shape_name, "alt_text": alt},
                     )
                 )
-                # Ensure a visible source attribution caption sits beneath the chart if Stage F did not already emit one
+                # Ensure a visible source attribution caption sits beneath J3 dataset charts if Stage F did not already emit one
                 has_src_cap = any(
                     other.kind is ElementKind.caption and "数据来源：" in (other.text or "")
                     for other in page.elements
                 )
-                if not has_src_cap:
+                if not has_src_cap and (chart_meta.get("source_name") or chart_meta.get("license")):
                     cap_y = round(min(7.05, el.y_in + el.h_in + 0.05), 3)
                     ops.append(
                         DeckOp(
