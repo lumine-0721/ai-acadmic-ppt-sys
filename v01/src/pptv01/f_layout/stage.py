@@ -201,6 +201,13 @@ def _build_page_items(
                 )
             )
         elif kind in (UserRequestKind.chart, UserRequestKind.statistic):
+            from pptv01.g_build.chart_rules import format_chart_source_line
+
+            chart_attr = (
+                format_chart_source_line(asset.source_name, asset.license_or_terms or "CC BY 4.0")
+                if (asset and asset.source_name)
+                else format_chart_source_line(attr, "CC BY 4.0")
+            )
             real_visuals.append(
                 SlotItem(
                     slot_type="chart",
@@ -208,7 +215,7 @@ def _build_page_items(
                     request_id=m.request_id,
                     asset_path=fpath,
                     label=m.usage,
-                    attribution=attr,
+                    attribution=chart_attr,
                 )
             )
         elif kind is UserRequestKind.table:

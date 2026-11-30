@@ -311,9 +311,10 @@ def test_unsupported_types_are_missing_with_reason_and_no_file(tmp_path):
     reqs = [req("A001", "diagram", hints=("x",)), req("A002", "statistic", [("咖啡消费数据", "dataset", "to_verify")]),
             req("A003", "chart_data", [("某数据", "dataset", "to_verify")]), req("A004", "table", [("风险清单", "concept", "to_verify")]),
             req("A005", "icon", hints=("x",))]
-    reg, net, _ = run(tmp_path, reqs)
+    # J3 wired OWID/World Bank for statistic/chart_data/table under PPTV01_DATASETS=auto; disabling datasets tests zero-network missing
+    reg, net, _ = run(tmp_path, reqs, env={"PPTV01_DATASETS": "none"})
     assert [a.status for a in reg.assets] == [AssetStatus.missing] * 5 and all(a.notes for a in reg.assets)
-    assert "不允许凭空绘制" in reg.assets[0].notes and "drawn natively" not in reg.assets[0].notes and "not invented" in reg.assets[1].notes
+    assert "不允许凭空绘制" in reg.assets[0].notes and "drawn natively" not in reg.assets[0].notes and "disabled" in reg.assets[1].notes
     assert not (tmp_path / "assets").exists() and not net.log
 
 

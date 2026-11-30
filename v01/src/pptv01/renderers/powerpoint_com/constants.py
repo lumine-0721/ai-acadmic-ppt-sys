@@ -97,6 +97,7 @@ CHART_TYPE_MAP: dict[str, int] = {
     "line": 4,             # xlLine
     "line_markers": 65,    # xlLineMarkers
     "pie": 5,              # xlPie
+    "doughnut": -4120,     # xlDoughnut
     "area": 1,             # xlArea
     "scatter": -4169,      # xlXYScatter
 }

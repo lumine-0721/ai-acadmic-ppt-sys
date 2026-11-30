@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 
 from pptx import Presentation
-from pptx.chart.data import CategoryChartData
+from pptx.chart.data import CategoryChartData, XyChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.dml import MSO_LINE_DASH_STYLE
@@ -39,7 +39,17 @@ from pptv01.contracts import (
     UserInputRequests,
 )
 from pptv01.d_retrieve.license import needs_attribution
+from pptv01.g_build.chart_rules import format_chart_source_line, select_chart_type
 from pptv01.user_requests import mark_placeholders_rendered
+
+_PPTX_CHART_TYPES: dict[str, XL_CHART_TYPE] = {
+    "column": XL_CHART_TYPE.COLUMN_CLUSTERED,
+    "bar": XL_CHART_TYPE.BAR_CLUSTERED,
+    "line": XL_CHART_TYPE.LINE_MARKERS,
+    "pie": XL_CHART_TYPE.PIE,
+    "doughnut": XL_CHART_TYPE.DOUGHNUT,
+    "scatter": XL_CHART_TYPE.XY_SCATTER,
+}
 
 ARTIFACT = "deck.pptx"
 
@@ -196,20 +206,110 @@ def _load_table_data(data_path: Path, req: UserInputRequest | None) -> tuple[lis
     return cols, rows, src
 
 
-def _add_chart_element(slide, el: DesignElement, run_dir: Path, req: UserInputRequest | None) -> str:
+def _add_chart_element(
+    slide,
+    el: DesignElement,
+    run_dir: Path,
+    req: UserInputRequest | None,
+    *,
+    hint: str = "",
+    has_src_cap: bool = False,
+) -> tuple[str, str, str]:
+    """Render a Draco-selected native chart (or table fallback) via python-pptx.
+
+    Returns ``(source_text, source_line, draco_rule)``.
+    """
     data_path = run_dir / el.asset_path
-    cats, series, src = _load_chart_data(data_path, req)
-    cd = CategoryChartData()
-    cd.categories = cats
-    for name, vals in series:
-        cd.add_series(name, vals)
-    cf = slide.shapes.add_chart(
-        XL_CHART_TYPE.COLUMN_CLUSTERED,
-        Inches(el.x_in), Inches(el.y_in), Inches(el.w_in), Inches(el.h_in),
-        cd,
+    cats, series_tuples, src = _load_chart_data(data_path, req)
+    chart_meta: dict = {}
+    series_dicts: list[dict] = [{"name": n, "values": list(v)} for n, v in series_tuples]
+    if data_path.suffix.lower() == ".json":
+        try:
+            loaded = json.loads(data_path.read_text("utf-8"))
+            if isinstance(loaded, dict):
+                chart_meta = loaded
+                if isinstance(loaded.get("series"), list):
+                    for idx_s, s_raw in enumerate(loaded["series"]):
+                        if idx_s < len(series_dicts) and isinstance(s_raw, dict) and isinstance(s_raw.get("x_values"), list):
+                            series_dicts[idx_s]["x_values"] = [float(v) for v in s_raw["x_values"]]
+        except Exception:
+            chart_meta = {}
+
+    chart_title = str(chart_meta.get("title") or "").strip()
+    sel = select_chart_type(
+        cats,
+        series_dicts,
+        title=chart_title,
+        hint=f"{hint} {chart_meta.get('hint', '')}".strip(),
+        data_kind=str(chart_meta.get("data_kind") or ""),
+        explicit_chart_type=(str(chart_meta.get("chart_type") or "").strip() or None),
     )
-    cf.name = _bound_name("CHART", el)
-    return src
+    src_name = str(chart_meta.get("source_name") or src).strip()
+    lic_str = str(chart_meta.get("license") or "CC BY 4.0").strip()
+    src_line = format_chart_source_line(src_name, lic_str)
+
+    if sel.chart_type == "table":
+        cols = [str(chart_meta.get("x_label") or "Category"), *[s["name"] for s in series_dicts]]
+        rows = [[str(cats[r_i]), *[f"{s['values'][r_i]:g}" for s in series_dicts]] for r_i in range(len(cats))]
+        tf_shape = slide.shapes.add_table(
+            1 + len(rows), len(cols), Inches(el.x_in), Inches(el.y_in), Inches(el.w_in), Inches(el.h_in)
+        )
+        tf_shape.name = _bound_name("TABLE", el)
+        tbl = tf_shape.table
+        for c_i, col in enumerate(cols):
+            tbl.cell(0, c_i).text = col
+        for r_i, row in enumerate(rows, start=1):
+            for c_i, cell_v in enumerate(row):
+                tbl.cell(r_i, c_i).text = cell_v
+    elif sel.chart_type == "scatter":
+        xy = XyChartData()
+        for s in series_dicts:
+            xs = s.get("x_values")
+            s_obj = xy.add_series(s["name"])
+            for idx_p, y_v in enumerate(s["values"]):
+                raw_x = xs[idx_p] if (isinstance(xs, list) and idx_p < len(xs)) else (cats[idx_p] if idx_p < len(cats) else idx_p + 1)
+                try:
+                    x_v = float(raw_x)
+                except (TypeError, ValueError):
+                    x_v = float(idx_p + 1)
+                s_obj.add_data_point(x_v, float(y_v))
+        cf = slide.shapes.add_chart(
+            XL_CHART_TYPE.XY_SCATTER,
+            Inches(el.x_in), Inches(el.y_in), Inches(el.w_in), Inches(el.h_in),
+            xy,
+        )
+        cf.name = _bound_name("CHART", el)
+        if chart_title:
+            cf.chart.has_title = True
+            cf.chart.chart_title.text_frame.text = chart_title
+    else:
+        xl_enum = _PPTX_CHART_TYPES.get(sel.chart_type, XL_CHART_TYPE.COLUMN_CLUSTERED)
+        cd = CategoryChartData()
+        cd.categories = cats
+        active = series_dicts[:1] if sel.chart_type in ("pie", "doughnut") else series_dicts
+        for s in active:
+            cd.add_series(s["name"], s["values"])
+        cf = slide.shapes.add_chart(
+            xl_enum,
+            Inches(el.x_in), Inches(el.y_in), Inches(el.w_in), Inches(el.h_in),
+            cd,
+        )
+        cf.name = _bound_name("CHART", el)
+        if chart_title:
+            cf.chart.has_title = True
+            cf.chart.chart_title.text_frame.text = chart_title
+
+    if not has_src_cap:
+        cap_y = min(7.05, el.y_in + el.h_in + 0.05)
+        tb = slide.shapes.add_textbox(Inches(el.x_in), Inches(cap_y), Inches(el.w_in), Inches(0.34))
+        tb.name = f"cap_src_{el.element_id}"
+        p = tb.text_frame.paragraphs[0]
+        r = p.add_run()
+        r.text = src_line
+        r.font.size = Pt(11)
+        r.font.color.rgb = RGBColor(0x47, 0x55, 0x69)
+
+    return src, src_line, sel.draco_rule
 
 
 def _add_table_element(slide, el: DesignElement, run_dir: Path, req: UserInputRequest | None) -> str:
@@ -378,9 +478,17 @@ def run_stage_g(
 
             if el.kind is ElementKind.chart:
                 req = uir_by_id.get(el.request_id) if el.request_id else None
-                src = _add_chart_element(slide, el, run_dir, req)
+                has_src_cap = any(
+                    other.kind is ElementKind.caption and "数据来源：" in (other.text or "")
+                    for other in page.elements
+                )
+                hint_txt = f"{sp_page.title} {sp_page.visual_intent}" if sp_page else ""
+                src, src_line, draco_rule = _add_chart_element(
+                    slide, el, run_dir, req, hint=hint_txt, has_src_cap=has_src_cap
+                )
                 prov, _ = _verify_and_collect_provenance(page, el, reg_by_id, uir_by_id, page_texts)
-                note_lines.append(prov or f"Chart data source: {src}")
+                base_note = prov or f"Chart data source: {src}"
+                note_lines.append(f"{base_note} | {src_line} [draco_rule={draco_rule}]")
                 continue
 
             if el.kind is ElementKind.table:

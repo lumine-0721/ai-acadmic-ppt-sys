@@ -13,6 +13,7 @@ from typing import Any
 
 from PIL import Image, ImageStat
 from pptx import Presentation
+from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from pptv01.contracts import (
@@ -45,6 +46,33 @@ PT_PER_IN = 72.0
 _BG_NAMES = {"bg_header", "accent_bar", "accent_rail", "accent_divider", "card_main", "card_text"}
 _ASSET_BIND_RE = re.compile(r"^(?:ASSET|CHART|TABLE|DIAGRAM|ICON)_(A\d{3,})(?:__|$)")
 _INPUT_BIND_RE = re.compile(r"^(?:INPUT|CHART_INPUT|TABLE_INPUT|DIAGRAM_INPUT)_(U\d{3,})(?:__|$)")
+
+SUPPORTED_CHART_TYPE_NAMES: dict[XL_CHART_TYPE, str] = {
+    XL_CHART_TYPE.COLUMN_CLUSTERED: "column",
+    XL_CHART_TYPE.COLUMN_STACKED: "column_stacked",
+    XL_CHART_TYPE.BAR_CLUSTERED: "bar",
+    XL_CHART_TYPE.LINE: "line",
+    XL_CHART_TYPE.LINE_MARKERS: "line",
+    XL_CHART_TYPE.PIE: "pie",
+    XL_CHART_TYPE.DOUGHNUT: "doughnut",
+    XL_CHART_TYPE.XY_SCATTER: "scatter",
+    XL_CHART_TYPE.XY_SCATTER_LINES: "scatter",
+    XL_CHART_TYPE.XY_SCATTER_LINES_NO_MARKERS: "scatter",
+    XL_CHART_TYPE.AREA: "area",
+}
+
+
+def classify_chart_shape(shape) -> tuple[str | None, int]:
+    """Return ``(canonical_chart_type, n_series)`` for a python-pptx chart shape (J3)."""
+    if not getattr(shape, "has_chart", False):
+        return None, 0
+    ch = shape.chart
+    ctype_name = SUPPORTED_CHART_TYPE_NAMES.get(ch.chart_type)
+    try:
+        n_series = len(ch.series)
+    except Exception:
+        n_series = 0
+    return ctype_name, n_series
 
 
 def _element_kind_guess(shape) -> ElementKind:
@@ -271,6 +299,26 @@ def inspect_deck(
                         severity=Severity.major,
                         element_id=eid,
                         description=f"text overflows box ({len(lines)} lines > capacity {cap.max_lines} at {pt:g}pt)",
+                    ))
+
+            # 3b) Native chart inspection: recognize column/bar/line/pie/doughnut/scatter cleanly (no new thresholds)
+            if getattr(sh, "has_chart", False):
+                ch_type, ch_series = classify_chart_shape(sh)
+                if ch_type is None:
+                    issues.append(QAIssue(
+                        page_id=pid,
+                        kind=QAIssueKind.layout_anomaly,
+                        severity=Severity.minor,
+                        element_id=eid,
+                        description=f"chart {eid} uses unrecognized chart type {getattr(sh.chart, 'chart_type', None)}",
+                    ))
+                elif ch_series < 1:
+                    issues.append(QAIssue(
+                        page_id=pid,
+                        kind=QAIssueKind.layout_anomaly,
+                        severity=Severity.major,
+                        element_id=eid,
+                        description=f"chart {eid} ({ch_type}) has 0 data series",
                     ))
 
             # 3) missing_image, font_or_ratio (aspect distortion accounting for crop_fill), content_asset_mismatch

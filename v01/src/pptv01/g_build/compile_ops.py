@@ -39,6 +39,8 @@ from pptv01.contracts import (
 from pptv01.d_retrieve.license import needs_attribution
 from pptv01.theme import ACADEMIC_DEFAULT_THEME, ThemeTokens, get_theme
 
+from .chart_rules import format_chart_source_line, select_chart_type
+
 ARTIFACT_OPS = "deck_ops.json"
 
 MIN_NODE_W_IN = 1.15
@@ -623,31 +625,96 @@ def compile_deck_ops(
             if el.kind is ElementKind.chart:
                 data_path, srcs, note, alt = _resolve_binding(page.page_id, el, reg_by_id, uir_by_id, run_dir)
                 cats, series, chart_src, chart_title = _parse_chart_file(data_path, srcs[0])
+                chart_meta: dict[str, Any] = {}
+                if data_path.suffix.lower() == ".json":
+                    try:
+                        loaded = json.loads(data_path.read_text("utf-8"))
+                        if isinstance(loaded, dict):
+                            chart_meta = loaded
+                            # Preserve x_values on series items when provided for XY scatter plots
+                            if isinstance(loaded.get("series"), list):
+                                for idx_s, s_raw in enumerate(loaded["series"]):
+                                    if idx_s < len(series) and isinstance(s_raw, dict) and isinstance(s_raw.get("x_values"), list):
+                                        series[idx_s]["x_values"] = [float(v) for v in s_raw["x_values"]]
+                    except Exception:
+                        chart_meta = {}
                 all_refs = list(dict.fromkeys([chart_src, *srcs]))
-                shape_name = _bound_shape_name("CHART", el)
-                ops.append(
-                    DeckOp(
-                        op_id=next_op_id(),
-                        page_id=page.page_id,
-                        kind=DeckOpKind.add_chart,
-                        element_id=el.element_id,
-                        asset_id=el.asset_id,
-                        request_id=el.request_id,
-                        source_refs=all_refs,
-                        params={
-                            "shape_name": shape_name,
-                            "file_path": el.asset_path,
-                            "chart_type": "column",
-                            "title": chart_title,
-                            "categories": cats,
-                            "series": series,
-                            "x_in": el.x_in,
-                            "y_in": el.y_in,
-                            "w_in": el.w_in,
-                            "h_in": el.h_in,
-                        },
-                    )
+                hint_txt = " ".join(
+                    p for p in (
+                        sp_page.title if sp_page else "",
+                        sp_page.visual_intent if sp_page else "",
+                        str(chart_meta.get("hint") or ""),
+                    ) if p
                 )
+                sel = select_chart_type(
+                    cats,
+                    series,
+                    title=chart_title,
+                    hint=hint_txt,
+                    data_kind=str(chart_meta.get("data_kind") or ""),
+                    explicit_chart_type=(str(chart_meta.get("chart_type") or "").strip() or None),
+                )
+                src_name = str(chart_meta.get("source_name") or chart_src or srcs[0]).strip()
+                lic_str = str(chart_meta.get("license") or "CC BY 4.0").strip()
+                src_line = format_chart_source_line(src_name, lic_str)
+
+                if sel.chart_type == "table":
+                    shape_name = _bound_shape_name("TABLE", el)
+                    tbl_cols = [str(chart_meta.get("x_label") or "Category"), *[str(s.get("name") or "Value") for s in series]]
+                    tbl_rows = [
+                        [str(cats[r_i]), *[f"{s['values'][r_i]:g}" if r_i < len(s["values"]) else "" for s in series]]
+                        for r_i in range(len(cats))
+                    ]
+                    ops.append(
+                        DeckOp(
+                            op_id=next_op_id(),
+                            page_id=page.page_id,
+                            kind=DeckOpKind.add_table,
+                            element_id=el.element_id,
+                            asset_id=el.asset_id,
+                            request_id=el.request_id,
+                            source_refs=all_refs,
+                            params={
+                                "shape_name": shape_name,
+                                "file_path": el.asset_path,
+                                "draco_rule": sel.draco_rule,
+                                "columns": tbl_cols,
+                                "rows": tbl_rows,
+                                "x_in": el.x_in,
+                                "y_in": el.y_in,
+                                "w_in": el.w_in,
+                                "h_in": el.h_in,
+                            },
+                        )
+                    )
+                else:
+                    shape_name = _bound_shape_name("CHART", el)
+                    ops.append(
+                        DeckOp(
+                            op_id=next_op_id(),
+                            page_id=page.page_id,
+                            kind=DeckOpKind.add_chart,
+                            element_id=el.element_id,
+                            asset_id=el.asset_id,
+                            request_id=el.request_id,
+                            source_refs=all_refs,
+                            params={
+                                "shape_name": shape_name,
+                                "file_path": el.asset_path,
+                                "chart_type": sel.chart_type,
+                                "draco_rule": sel.draco_rule,
+                                "draco_rationale": sel.rationale,
+                                "source_line": src_line,
+                                "title": chart_title,
+                                "categories": cats,
+                                "series": series,
+                                "x_in": el.x_in,
+                                "y_in": el.y_in,
+                                "w_in": el.w_in,
+                                "h_in": el.h_in,
+                            },
+                        )
+                    )
                 ops.append(
                     DeckOp(
                         op_id=next_op_id(),
@@ -660,7 +727,39 @@ def compile_deck_ops(
                         params={"target_element_id": el.element_id, "shape_name": shape_name, "alt_text": alt},
                     )
                 )
-                note_lines.append(note)
+                # Ensure a visible source attribution caption sits beneath the chart if Stage F did not already emit one
+                has_src_cap = any(
+                    other.kind is ElementKind.caption and "数据来源：" in (other.text or "")
+                    for other in page.elements
+                )
+                if not has_src_cap:
+                    cap_y = round(min(7.05, el.y_in + el.h_in + 0.05), 3)
+                    ops.append(
+                        DeckOp(
+                            op_id=next_op_id(),
+                            page_id=page.page_id,
+                            kind=DeckOpKind.add_textbox,
+                            element_id=f"chart_src_{el.element_id}",
+                            asset_id=el.asset_id,
+                            request_id=el.request_id,
+                            source_refs=all_refs,
+                            params={
+                                "shape_name": f"cap_src_{el.element_id}",
+                                "text": src_line,
+                                "x_in": el.x_in,
+                                "y_in": cap_y,
+                                "w_in": el.w_in,
+                                "h_in": 0.34,
+                                "font": theme.font_family,
+                                "font_size_pt": 11.0,
+                                "bold": False,
+                                "color_hex": theme.caption_on_light,
+                                "align": "left",
+                                "role": "attribution_caption",
+                            },
+                        )
+                    )
+                note_lines.append(f"{note} | {src_line} [draco_rule={sel.draco_rule}]")
                 page_sources.extend(all_refs)
                 continue
 

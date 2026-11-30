@@ -13,6 +13,7 @@ D never calls an LLM and cannot look at pixels: ``checks.relevance`` says exactl
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -34,6 +35,14 @@ from pptv01.retrieval.backends import BackendError, CrossrefBackend, make_http, 
 from pptv01.retrieval.firecrawl_backend import FirecrawlBackend
 from pptv01.retrieval.relevance import RULES_VERSION, Candidate, RelevanceFilter, filter_from_env
 
+from .datasets import (
+    DatasetHit,
+    OwidClient,
+    WorldBankClient,
+    extract_country_iso_and_entities,
+    extract_year_range,
+)
+
 from .image_rules import (
     check_geographic_entity_conflict,
     check_non_photo_artwork,
@@ -51,6 +60,7 @@ from .sources import (
 
 REGISTRY_FILE = "asset_registry.json"
 ENV_ASSETS = "PPTV01_ASSETS"                       # auto (default) | none
+ENV_DATASETS = "PPTV01_DATASETS"                   # auto (default) | none
 ENV_OA_KEY = "PPTV01_OPENALEX_API_KEY"
 ENV_OA_EMAIL = "PPTV01_OPENALEX_EMAIL"
 ENV_THUMB = "PPTV01_COMMONS_THUMB_WIDTH"
@@ -86,6 +96,9 @@ class DServices:
     firecrawl: FirecrawlBackend | None = None
     firecrawl_max_calls: int = 20
     firecrawl_min_text: int = 500
+    owid: OwidClient | None = None
+    worldbank: WorldBankClient | None = None
+    datasets_enabled: bool = True
 
     @property
     def enabled(self) -> bool:
@@ -143,6 +156,10 @@ def services_from_env(env: Mapping[str, str] | None = None, transport: httpx.Bas
             fc_min_text = int(env.get(ENV_FIRECRAWL_MIN_TEXT, "") or 500)
         except ValueError:
             fc_max_calls, fc_min_text = 20, 500
+    ds_mode = (env.get(ENV_DATASETS, "auto").strip().lower() or "auto")
+    if ds_mode not in ("auto", "none"):
+        raise LLMConfigError(f"{ENV_DATASETS} must be auto or none")
+    ds_enabled = ds_mode == "auto"
     return DServices(
         http,
         WikidataClient(http),
@@ -160,6 +177,9 @@ def services_from_env(env: Mapping[str, str] | None = None, transport: httpx.Bas
         firecrawl=fc,
         firecrawl_max_calls=fc_max_calls,
         firecrawl_min_text=fc_min_text,
+        owid=OwidClient(http) if ds_enabled else None,
+        worldbank=WorldBankClient(http) if ds_enabled else None,
+        datasets_enabled=ds_enabled,
     )
 
 
@@ -953,13 +973,178 @@ def _acquire_reference(ctx: _Ctx, rq: AssetRequirement) -> AssetRecord:
                            quality="not assessed in D"))
 
 
+# ------------------------------------------------------------------------------------------ datasets (J3)
+def _acquire_dataset(ctx: _Ctx, rq: AssetRequirement) -> AssetRecord:
+    """Retrieve structured open datasets from Our World in Data and World Bank API (CC BY 4.0)."""
+    if not ctx.sv.datasets_enabled or (ctx.sv.owid is None and ctx.sv.worldbank is None):
+        return _missing(rq, f"dataset retrieval disabled ({ENV_DATASETS}=none); nothing was retrieved")
+
+    query_texts: list[str] = []
+    for q in rq.query_hints:
+        t = (getattr(q, "text", q) or "").strip() if isinstance(q, str) or hasattr(q, "text") else str(q).strip()
+        if t and t not in query_texts:
+            query_texts.append(t)
+    for tgt in rq.targets:
+        t = (tgt.name or "").strip()
+        if t and t not in query_texts:
+            query_texts.append(t)
+    if rq.purpose.strip():
+        query_texts.append(rq.purpose.strip())
+    if not query_texts and ctx.plan.topic.strip():
+        query_texts.append(ctx.plan.topic.strip())
+    combined_ctx = " ".join([rq.purpose, *query_texts])
+    iso, entities = extract_country_iso_and_entities(combined_ctx)
+    y_min, y_max = extract_year_range(combined_ctx)
+
+    hits: list[DatasetHit] = []
+    seen_keys: set[tuple[str, str]] = set()
+
+    # 1. World Bank indicator matching (fast local catalog/code match; live fetch happens below)
+    if ctx.sv.worldbank is not None:
+        for q_txt in query_texts[:4]:
+            for h in ctx.sv.worldbank.search(q_txt, country_iso=iso):
+                key = (h.provider, h.identifier)
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    hits.append(h)
+
+    # 2. Our World in Data catalog search
+    if ctx.sv.owid is not None and not ctx.budget_exhausted():
+        for q_txt in query_texts[:2]:
+            if ctx.budget_exhausted():
+                ctx.budget_exhausted_triggered = True
+                break
+            try:
+                owid_hits, sc = ctx.sv.owid.search(q_txt, limit=5)
+                ctx.calls.append(sc)
+                for h in owid_hits:
+                    key = (h.provider, h.identifier)
+                    if key not in seen_keys:
+                        seen_keys.add(key)
+                        hits.append(h)
+                if owid_hits:
+                    break
+            except BackendError as exc:
+                ctx.calls.append(
+                    SourceCall(
+                        backend="our_world_in_data",
+                        purpose="dataset search",
+                        query=q_txt[:120],
+                        status="error",
+                        hits=0,
+                        error=str(exc)[:240],
+                    )
+                )
+
+    if not hits:
+        return _missing(rq, f"{rq.type.value}: no matching OWID or World Bank dataset found (not invented)")
+
+    # Score candidates via existing Stage D relevance filter
+    rel_cands = [
+        Candidate(
+            title=h.title,
+            text=h.subtitle or h.identifier,
+            kind="dataset",
+            backend=h.provider,
+            topic=ctx.plan.topic,
+            query=query_texts[0] if query_texts else rq.purpose,
+            payload=h,
+        )
+        for h in hits
+    ]
+    scored, _has_scorer = _score(ctx, rel_cands, count=True)
+    cand_log: list[CandidateRecord] = []
+    ranked: list[tuple[float, DatasetHit, float | None]] = []
+    for h, c in zip(hits, rel_cands):
+        keep, score, reason = scored[id(c)]
+        if not keep:
+            cand_log.append(CandidateRecord(title=h.title, url=h.url, origin=h.provider, decision="rejected", reason=reason, score=score))
+            continue
+        rank_val = float(score) if score is not None else 0.5
+        if h.provider == "world_bank" and (h.identifier in combined_ctx or h.country_iso != "WLD"):
+            rank_val += 0.08
+        elif h.provider == "our_world_in_data":
+            rank_val += 0.02
+        ranked.append((rank_val, h, score))
+
+    ranked.sort(key=lambda x: x[0], reverse=True)
+    if not ranked:
+        return _missing(rq, f"{rq.type.value}: dataset candidates found but none passed relevance filter", candidates=cand_log)
+
+    chosen_ds = None
+    chosen_score = None
+    for _rv, h, score in ranked[:3]:
+        if ctx.budget_exhausted():
+            ctx.budget_exhausted_triggered = True
+            break
+        try:
+            if h.provider == "our_world_in_data" and ctx.sv.owid is not None:
+                ds, scs = ctx.sv.owid.fetch_chart(h.identifier, entities=entities or h.entity_names, year_min=y_min, year_max=y_max)
+                ctx.calls.extend(scs)
+                chosen_ds, chosen_score = ds, score
+                cand_log.append(CandidateRecord(title=h.title, url=ds.source_url, origin=h.provider, decision="selected", reason="fetched OWID chart CSV+metadata", score=score))
+                break
+            if h.provider == "world_bank" and ctx.sv.worldbank is not None:
+                ds, sc = ctx.sv.worldbank.fetch_indicator(h.identifier, country_iso=h.country_iso or iso, year_min=y_min, year_max=y_max)
+                ctx.calls.append(sc)
+                chosen_ds, chosen_score = ds, score
+                cand_log.append(CandidateRecord(title=h.title, url=ds.source_url, origin=h.provider, decision="selected", reason="fetched World Bank indicator JSON", score=score))
+                break
+        except BackendError as exc:
+            ctx.calls.append(
+                SourceCall(
+                    backend=h.provider,
+                    purpose="dataset fetch",
+                    query=h.identifier,
+                    url=sanitize_url(h.url),
+                    status="error",
+                    hits=0,
+                    error=str(exc)[:240],
+                )
+            )
+            cand_log.append(CandidateRecord(title=h.title, url=h.url, origin=h.provider, decision="rejected", reason=f"fetch failed: {str(exc)[:120]}", score=score))
+
+    if chosen_ds is None:
+        return _missing(rq, f"{rq.type.value}: dataset candidates failed to fetch (not invented)", candidates=cand_log)
+
+    payload = chosen_ds.table_payload if rq.type is AssetType.table else chosen_ds.chart_payload
+    rel = f"assets/{rq.asset_id}.json"
+    (ctx.run_dir / "assets").mkdir(exist_ok=True)
+    raw_bytes = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    (ctx.run_dir / rel).write_bytes(raw_bytes)
+    digest = hashlib.sha256(raw_bytes).hexdigest()
+
+    return AssetRecord(
+        asset_id=rq.asset_id,
+        status=AssetStatus.acquired,
+        type=rq.type,
+        file_path=rel,
+        source_url=chosen_ds.source_url,
+        source_name=chosen_ds.source_name,
+        license_or_terms=chosen_ds.license_or_terms,
+        author=chosen_ds.source_name,
+        attribution=chosen_ds.attribution,
+        identifier=chosen_ds.identifier,
+        sha256=digest,
+        mime="application/json",
+        retrieved_at=chosen_ds.retrieved_at,
+        candidates=cand_log,
+        checks=AssetChecks(
+            relevance=(f"embedding score {chosen_score:.2f} on dataset title/subtitle" if chosen_score is not None else "structural rules only"),
+            usability=f"structured {rq.type.value} JSON ready for Draco chart/table compilation",
+            format="application/json",
+            quality=f"live {chosen_ds.provider} dataset verified ({chosen_ds.license_or_terms})",
+        ),
+    )
+
+
 # ------------------------------------------------------------------------------------------ orchestrator
 _MISSING_WHY = {
     AssetType.diagram: "D 未找到可标来源的现成图；不允许凭空绘制，请用户提供结构化数据或图",
     AssetType.icon: "D 未找到可标来源的现成图标；不允许凭空绘制，请用户提供开源或有授权的图标文件",
-    AssetType.statistic: "statistic: no structured data source is wired in D V0.1; needs a cited dataset (not invented)",
-    AssetType.chart_data: "chart_data: no structured data source is wired in D V0.1; needs a cited dataset (not invented)",
-    AssetType.table: "table: content must be authored or sourced from a cited dataset; not retrievable in D V0.1",
+    AssetType.statistic: "statistic: no matching OWID/World Bank dataset found; needs a cited dataset (not invented)",
+    AssetType.chart_data: "chart_data: no matching OWID/World Bank dataset found; needs a cited dataset (not invented)",
+    AssetType.table: "table: no matching OWID/World Bank dataset found; needs a cited dataset (not invented)",
 }
 
 
@@ -977,13 +1162,15 @@ def run_stage_d(plan: ProductionPlan, slide_plan: SlidePlan, reqs: AssetRequirem
             ctx.start_requirement(idx, total, rq)
             if not services.enabled:
                 rec = _missing(rq, f"asset retrieval disabled ({services.disabled_reason}); nothing was retrieved")
-            elif rq.type in (AssetType.image, AssetType.reference) and ctx.budget_exhausted():
+            elif rq.type in (AssetType.image, AssetType.reference, AssetType.chart_data, AssetType.statistic, AssetType.table) and ctx.budget_exhausted():
                 ctx.budget_exhausted_triggered = True
                 rec = _missing(rq, f"not acquired: D budget exhausted ({services.budget_s:g}s)")
             elif rq.type is AssetType.image:
                 rec = _acquire_image(ctx, rq)
             elif rq.type is AssetType.reference:
                 rec = _acquire_reference(ctx, rq)
+            elif rq.type in (AssetType.chart_data, AssetType.statistic, AssetType.table):
+                rec = _acquire_dataset(ctx, rq)
             else:
                 rec = _missing(rq, _MISSING_WHY[rq.type])
             records.append(rec)

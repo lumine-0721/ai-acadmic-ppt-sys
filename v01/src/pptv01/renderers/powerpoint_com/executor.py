@@ -258,7 +258,8 @@ def _add_table_op(slide: Any, op: DeckOp) -> Any:
 
 def _add_chart_op(slide: Any, op: DeckOp) -> tuple[Any, str]:
     p = op.params
-    xl_type = CHART_TYPE_MAP.get(str(p.get("chart_type", "column")).lower(), 51)
+    chart_type_key = str(p.get("chart_type", "column")).lower()
+    xl_type = CHART_TYPE_MAP.get(chart_type_key, 51)
     categories: list[str] = list(p["categories"])
     series: list[dict[str, Any]] = list(p["series"])
     sh_name = str(p.get("shape_name") or op.element_id or "chart")
@@ -297,16 +298,25 @@ def _add_chart_op(slide: Any, op: DeckOp) -> tuple[Any, str]:
             ws.Cells.ClearContents()
         except Exception:
             ws.Cells.Clear()
-        ws.Cells(1, 1).Value = "Category"
-        for s_idx, s in enumerate(series, start=2):
+        active_series = series[:1] if chart_type_key in ("pie", "doughnut") else series
+        ws.Cells(1, 1).Value = "X" if chart_type_key == "scatter" else "Category"
+        for s_idx, s in enumerate(active_series, start=2):
             ws.Cells(1, s_idx).Value = str(s.get("name") or f"Series {s_idx - 1}")
+        x_vals_explicit = active_series[0].get("x_values") if (chart_type_key == "scatter" and active_series) else None
         for r_idx, cat in enumerate(categories, start=2):
-            ws.Cells(r_idx, 1).Value = str(cat)
-            for s_idx, s in enumerate(series, start=2):
+            if chart_type_key == "scatter":
+                raw_x = x_vals_explicit[r_idx - 2] if (isinstance(x_vals_explicit, list) and (r_idx - 2) < len(x_vals_explicit)) else cat
+                try:
+                    ws.Cells(r_idx, 1).Value = float(raw_x)
+                except (TypeError, ValueError):
+                    ws.Cells(r_idx, 1).Value = float(r_idx - 1)
+            else:
+                ws.Cells(r_idx, 1).Value = str(cat)
+            for s_idx, s in enumerate(active_series, start=2):
                 vals = s.get("values", [])
                 val = vals[r_idx - 2] if (r_idx - 2) < len(vals) else None
                 ws.Cells(r_idx, s_idx).Value = float(val) if val is not None else None
-        last_col = excel_col_letter(len(series) + 1)
+        last_col = excel_col_letter(len(active_series) + 1)
         last_row = len(categories) + 1
         # Must be a string range (pptlive spike finding: passing Range raises E_FAIL)
         chart.SetSourceData(f"Sheet1!$A$1:${last_col}${last_row}")
