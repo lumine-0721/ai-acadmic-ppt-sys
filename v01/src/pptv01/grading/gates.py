@@ -85,6 +85,10 @@ _ALLOWED_STRUCTURAL_AUTOSHAPES = frozenset({
 })
 
 
+class DeclaredStructuralLoadError(ValueError):
+    """Raised when deck_ops.json or page_design.json exists but cannot be read."""
+
+
 def _load_declared_structural_names(run_dir: Path) -> dict[int, set[str]] | None:
     """Build exact per-slide structural element name whitelist from deck_ops.json or page_design.json."""
     ops_path = run_dir / "deck_ops.json"
@@ -106,8 +110,10 @@ def _load_declared_structural_names(run_dir: Path) -> dict[int, set[str]] | None
                     if sname:
                         per_slide[s_idx].add(sname)
             return per_slide
-        except Exception:
-            pass
+        except Exception as exc:
+            raise DeclaredStructuralLoadError(
+                f"deck_ops.json invalid/unreadable: {type(exc).__name__}: {str(exc)[:140]}"
+            ) from exc
 
     design_path = run_dir / "page_design.json"
     if design_path.is_file():
@@ -129,8 +135,10 @@ def _load_declared_structural_names(run_dir: Path) -> dict[int, set[str]] | None
                         names.add(el.element_id)
                 per_slide[s_idx] = names
             return per_slide
-        except Exception:
-            pass
+        except Exception as exc:
+            raise DeclaredStructuralLoadError(
+                f"page_design.json invalid/unreadable: {type(exc).__name__}: {str(exc)[:140]}"
+            ) from exc
     return None
 
 
@@ -228,110 +236,124 @@ def _check_pptx_visual_gates(
                     valid_assets.add(r.asset_id)
                     asset_sha_by_id.setdefault(r.asset_id, r.provided.sha256)
 
-    declared_structural = _load_declared_structural_names(run_dir)
+    declared_structural = None
+    declared_load_error: str | None = None
+    try:
+        declared_structural = _load_declared_structural_names(run_dir)
+    except DeclaredStructuralLoadError as exc:
+        declared_load_error = str(exc)
 
     unbound: list[str] = []
-    for idx, slide in enumerate(prs.slides, 1):
-        # Collect valid bound DIAGRAM_* node shape_ids on this slide for connector endpoint verification
-        slide_diagram_node_ids: set[int] = set()
-        for sh in slide.shapes:
-            sname = (sh.name or "").strip()
-            is_conn_sh = sh.shape_type is MSO_SHAPE_TYPE.LINE or str(getattr(getattr(sh, "_element", None), "tag", "")).endswith("cxnSp")
-            if is_conn_sh:
-                continue
-            md = _DIAGRAM_BIND_RE.match(sname)
-            if md:
-                aid_d, uid_d = md.group(1), md.group(2)
-                if (aid_d and aid_d in valid_assets) or (uid_d and uid_d in valid_inputs):
-                    slide_diagram_node_ids.add(int(sh.shape_id))
+    if declared_load_error is None:
+        for idx, slide in enumerate(prs.slides, 1):
+            # Collect valid bound DIAGRAM_* node shape_ids on this slide for connector endpoint verification
+            slide_diagram_node_ids: set[int] = set()
+            for sh in slide.shapes:
+                sname = (sh.name or "").strip()
+                is_conn_sh = sh.shape_type is MSO_SHAPE_TYPE.LINE or str(getattr(getattr(sh, "_element", None), "tag", "")).endswith("cxnSp")
+                if is_conn_sh:
+                    continue
+                md = _DIAGRAM_BIND_RE.match(sname)
+                if md:
+                    aid_d, uid_d = md.group(1), md.group(2)
+                    if (aid_d and aid_d in valid_assets) or (uid_d and uid_d in valid_inputs):
+                        slide_diagram_node_ids.add(int(sh.shape_id))
 
-        allowed_names_for_slide = declared_structural.get(idx, set()) if declared_structural is not None else None
+            allowed_names_for_slide = declared_structural.get(idx, set()) if declared_structural is not None else None
 
-        for sh in slide.shapes:
-            name = (sh.name or "").strip()
-            is_pic = sh.shape_type is MSO_SHAPE_TYPE.PICTURE
-            is_visual = is_pic or getattr(sh, "has_chart", False) or getattr(sh, "has_table", False)
-            is_conn = sh.shape_type is MSO_SHAPE_TYPE.LINE or str(getattr(getattr(sh, "_element", None), "tag", "")).endswith("cxnSp")
-            m_a = _ASSET_BIND_RE.match(name)
-            m_u = _INPUT_BIND_RE.match(name)
-            m_ph = _PLACEHOLDER_NAME_RE.match(name)
+            for sh in slide.shapes:
+                name = (sh.name or "").strip()
+                is_pic = sh.shape_type is MSO_SHAPE_TYPE.PICTURE
+                is_visual = is_pic or getattr(sh, "has_chart", False) or getattr(sh, "has_table", False)
+                is_conn = sh.shape_type is MSO_SHAPE_TYPE.LINE or str(getattr(getattr(sh, "_element", None), "tag", "")).endswith("cxnSp")
+                m_a = _ASSET_BIND_RE.match(name)
+                m_u = _INPUT_BIND_RE.match(name)
+                m_ph = _PLACEHOLDER_NAME_RE.match(name)
 
-            if is_visual:
+                if is_visual:
+                    if m_a and m_a.group(1) in valid_assets:
+                        aid = m_a.group(1)
+                        if is_pic and aid in asset_sha_by_id:
+                            try:
+                                bsha = _blob_sha256(sh.image.blob)
+                            except Exception:
+                                bsha = ""
+                            if bsha != asset_sha_by_id[aid]:
+                                unbound.append(
+                                    f"slide {idx}: {name} sha256 mismatch (blob={bsha[:10]} != {aid}:{asset_sha_by_id[aid][:10]})"
+                                )
+                        continue
+                    if m_u and m_u.group(1) in valid_inputs:
+                        uid = m_u.group(1)
+                        if is_pic and uid in input_sha_by_id:
+                            try:
+                                bsha = _blob_sha256(sh.image.blob)
+                            except Exception:
+                                bsha = ""
+                            if bsha != input_sha_by_id[uid]:
+                                unbound.append(
+                                    f"slide {idx}: {name} sha256 mismatch (blob={bsha[:10]} != {uid}:{input_sha_by_id[uid][:10]})"
+                                )
+                        continue
+                    unbound.append(f"slide {idx}: {name or sh.shape_type.name}")
+                    continue
+
+                # Connectors MUST be bound DIAGRAM_* AND connected at both ends to bound diagram nodes
+                if is_conn:
+                    md = _DIAGRAM_BIND_RE.match(name)
+                    valid_diag = bool(md and ((md.group(1) and md.group(1) in valid_assets) or (md.group(2) and md.group(2) in valid_inputs)))
+                    if not valid_diag:
+                        unbound.append(f"slide {idx}: unbound connector {name or 'LINE'} (connectors must be bound DIAGRAM_*)")
+                        continue
+                    st_id, end_id = _connector_endpoint_ids(sh)
+                    if st_id is None or end_id is None or st_id not in slide_diagram_node_ids or end_id not in slide_diagram_node_ids:
+                        unbound.append(
+                            f"slide {idx}: connector {name} endpoints ({st_id}->{end_id}) are not both connected to bound DIAGRAM_* nodes"
+                        )
+                    continue
+
+                # Freeform / Group shapes are never allowed as structural elements
+                if sh.shape_type in (MSO_SHAPE_TYPE.FREEFORM, MSO_SHAPE_TYPE.GROUP):
+                    unbound.append(f"slide {idx}: disallowed {sh.shape_type.name} shape {name or sh.shape_type.name}")
+                    continue
+
+                if m_ph:
+                    if not all_request_ids or m_ph.group(1) in all_request_ids:
+                        continue
+                    unbound.append(f"slide {idx}: unknown placeholder {name}")
+                    continue
                 if m_a and m_a.group(1) in valid_assets:
-                    aid = m_a.group(1)
-                    if is_pic and aid in asset_sha_by_id:
-                        try:
-                            bsha = _blob_sha256(sh.image.blob)
-                        except Exception:
-                            bsha = ""
-                        if bsha != asset_sha_by_id[aid]:
-                            unbound.append(
-                                f"slide {idx}: {name} sha256 mismatch (blob={bsha[:10]} != {aid}:{asset_sha_by_id[aid][:10]})"
-                            )
                     continue
                 if m_u and m_u.group(1) in valid_inputs:
-                    uid = m_u.group(1)
-                    if is_pic and uid in input_sha_by_id:
-                        try:
-                            bsha = _blob_sha256(sh.image.blob)
-                        except Exception:
-                            bsha = ""
-                        if bsha != input_sha_by_id[uid]:
-                            unbound.append(
-                                f"slide {idx}: {name} sha256 mismatch (blob={bsha[:10]} != {uid}:{input_sha_by_id[uid][:10]})"
-                            )
                     continue
-                unbound.append(f"slide {idx}: {name or sh.shape_type.name}")
-                continue
 
-            # Connectors MUST be bound DIAGRAM_* AND connected at both ends to bound diagram nodes
-            if is_conn:
-                md = _DIAGRAM_BIND_RE.match(name)
-                valid_diag = bool(md and ((md.group(1) and md.group(1) in valid_assets) or (md.group(2) and md.group(2) in valid_inputs)))
-                if not valid_diag:
-                    unbound.append(f"slide {idx}: unbound connector {name or 'LINE'} (connectors must be bound DIAGRAM_*)")
+                # Non-visual structural shapes: exact declared whitelist + strict shape-type restriction (B9 fix)
+                if allowed_names_for_slide is not None:
+                    is_declared_name = name in allowed_names_for_slide
+                else:
+                    is_declared_name = (name in _FALLBACK_STRUCTURAL_EXACT) or bool(_FALLBACK_CAPTION_RE.match(name))
+
+                if is_declared_name:
+                    type_ok, type_why = _is_allowed_structural_shape_type(sh)
+                    if type_ok:
+                        continue
+                    unbound.append(f"slide {idx}: structural element {name} has {type_why}")
                     continue
-                st_id, end_id = _connector_endpoint_ids(sh)
-                if st_id is None or end_id is None or st_id not in slide_diagram_node_ids or end_id not in slide_diagram_node_ids:
-                    unbound.append(
-                        f"slide {idx}: connector {name} endpoints ({st_id}->{end_id}) are not both connected to bound DIAGRAM_* nodes"
-                    )
-                continue
 
-            # Freeform / Group shapes are never allowed as structural elements
-            if sh.shape_type in (MSO_SHAPE_TYPE.FREEFORM, MSO_SHAPE_TYPE.GROUP):
-                unbound.append(f"slide {idx}: disallowed {sh.shape_type.name} shape {name or sh.shape_type.name}")
-                continue
-
-            if m_ph:
-                if not all_request_ids or m_ph.group(1) in all_request_ids:
-                    continue
-                unbound.append(f"slide {idx}: unknown placeholder {name}")
-                continue
-            if m_a and m_a.group(1) in valid_assets:
-                continue
-            if m_u and m_u.group(1) in valid_inputs:
-                continue
-
-            # Non-visual structural shapes: exact declared whitelist + strict shape-type restriction (B9 fix)
-            if allowed_names_for_slide is not None:
-                is_declared_name = name in allowed_names_for_slide
-            else:
-                is_declared_name = (name in _FALLBACK_STRUCTURAL_EXACT) or bool(_FALLBACK_CAPTION_RE.match(name))
-
-            if is_declared_name:
-                type_ok, type_why = _is_allowed_structural_shape_type(sh)
-                if type_ok:
-                    continue
-                unbound.append(f"slide {idx}: structural element {name} has {type_why}")
-                continue
-
-            unbound.append(f"slide {idx}: undeclared/unknown element {name or sh.shape_type.name} ({sh.shape_type.name})")
+                unbound.append(f"slide {idx}: undeclared/unknown element {name or sh.shape_type.name} ({sh.shape_type.name})")
 
     fab_res = GateResult(
         gate="no_fabricated_visuals",
-        status="fail" if unbound else "pass",
-        detail=f"unbound/unknown visual element(s): {', '.join(unbound[:6])}" if unbound else "all visual elements sha256-verified and shapes whitelisted",
+        status="fail" if (declared_load_error or unbound) else "pass",
+        detail=(
+            declared_load_error
+            if declared_load_error
+            else (
+                f"unbound/unknown visual element(s): {', '.join(unbound[:6])}"
+                if unbound
+                else "all visual elements sha256-verified and shapes whitelisted"
+            )
+        ),
     )
 
     # placeholders_marked
@@ -587,7 +609,10 @@ def _check_layout_diversity_gate(
                 f"adjacent slides {pages[i - 1].page_id}/{pages[i].page_id} repeat layout_id {layout_ids[i]!r}"
             )
 
-    # 2. Deck with >= 4 slides targets min(5, n) distinct layouts (warning when >=2 distinct; fail if collapsed to 1)
+    # 2. Deck with >= 4 slides targets min(5, n) distinct layouts.
+    #    Under-target is FAIL unless eligibility caps realizable below the target
+    #    and the deck already uses every realizable layout (honest warning).
+    #    Adjacent duplicates are warning-only (collected above).
     distinct = sorted(set(layout_ids))
     if n >= 4:
         base_required = min(5, n)
@@ -603,16 +628,18 @@ def _check_layout_diversity_gate(
                 {LAYOUT_CAPACITY_SPECS[lid].family for lid in elig_ids if lid in LAYOUT_CAPACITY_SPECS}
             )
         if len(distinct) < base_required:
-            if (sp is None) or (len(distinct) < 2 and max_realizable >= 2):
-                failures.append(
-                    f"insufficient layout diversity: {len(distinct)} distinct layout(s) across {n} slides "
-                    f"(need >= {base_required if sp is None else 2}, target {base_required}; got {layout_ids})"
-                )
-            else:
+            if 0 < max_realizable < base_required and len(distinct) >= max_realizable:
                 fam_txt = ", ".join(elig_families) if elig_families else "n/a"
                 diversity_warnings.append(
                     f"target {base_required} distinct layouts, got {len(distinct)} "
-                    f"(realizable eligible: {max_realizable}; families [{fam_txt}]): {', '.join(layout_ids)}"
+                    f"(realizable eligible: {max_realizable}; reason: deck only qualifies for "
+                    f"{len(elig_families)} eligible families [{fam_txt}]): {', '.join(layout_ids)}"
+                )
+            else:
+                req = min(base_required, max_realizable)
+                failures.append(
+                    f"insufficient layout diversity: {len(distinct)} distinct layout(s) across {n} slides "
+                    f"(need >= {req}, target {base_required}; got {layout_ids})"
                 )
     diversity_warning = "; ".join(diversity_warnings)
 

@@ -43,9 +43,9 @@
       "max_items": 1,
       "box": {
         "x_in": 0.85,
-        "y_in": 1.55,
+        "y_in": 1.48,
         "w_in": 11.63,
-        "h_in": 4.1
+        "h_in": 4.32
       },
       "anchor": "top",
       "description": "Full-width chart, table, or hero photograph"
@@ -62,7 +62,7 @@
       "max_items": 1,
       "box": {
         "x_in": 0.85,
-        "y_in": 5.82,
+        "y_in": 5.92,
         "w_in": 11.63,
         "h_in": 0.56
       },

@@ -112,6 +112,12 @@ def test_r6_1_smoke5_theme_token_snapshot_identical_rendering(tid: str, tmp_path
     ops_new = compile_deck_ops(sp, pd_new, reg, uir, tmp_path)
 
     from pptv01.contracts import ElementKind
+    from pptv01.f_layout.validate import MIN_FONT_PT
+
+    # 1. Theme token palette & typography fidelity (geometry-independent)
+    palette = {v for v in vars(theme).values() if isinstance(v, str) and v.startswith("#")}
+    palette.update(theme.graph_colors)
+    valid_fonts = {theme.title_font, theme.font_family}
 
     assert pd_new.theme_id == "academic-default"
     assert len(pd_new.pages) == len(pd_expected.pages)
@@ -119,10 +125,41 @@ def test_r6_1_smoke5_theme_token_snapshot_identical_rendering(tid: str, tmp_path
         assert got_p.page_id == exp_p.page_id
         assert got_p.layout_id == exp_p.layout_id
         for el in got_p.elements:
+            if el.color_hex is not None:
+                assert el.color_hex in palette, f"{got_p.page_id}.{el.element_id}: color_hex {el.color_hex} not in theme palette"
+            if el.fill_hex is not None:
+                assert el.fill_hex in palette, f"{got_p.page_id}.{el.element_id}: fill_hex {el.fill_hex} not in theme palette"
+            if el.line_hex is not None:
+                assert el.line_hex in palette, f"{got_p.page_id}.{el.element_id}: line_hex {el.line_hex} not in theme palette"
+            if el.font is not None:
+                assert el.font in valid_fonts
+            if el.font_size_pt is not None:
+                floor = MIN_FONT_PT.get(el.kind, 9.0)
+                assert floor <= el.font_size_pt <= 44.0
             if el.kind is ElementKind.title:
                 assert el.font == theme.title_font
 
-    assert len(ops_new.ops) >= len(sp.pages)
+    # 2. Re-recorded compile_layout geometry + DeckOps snapshot parity under tests/data/cap_jimi/
+    r2_snap_dir = V01_ROOT / "tests" / "data" / "cap_jimi" / "r6_1_snapshots" / tid
+    pd_snap = load_contract(PageDesign, r2_snap_dir / "page_design.json")
+    ops_snap = json.loads((r2_snap_dir / "deck_ops.json").read_text(encoding="utf-8"))
+    for got_p, snap_p in zip(pd_new.pages, pd_snap.pages):
+        assert len(got_p.elements) == len(snap_p.elements)
+        for got_el, snap_el in zip(got_p.elements, snap_p.elements):
+            assert got_el.element_id == snap_el.element_id
+            assert got_el.kind == snap_el.kind
+            assert got_el.color_hex == snap_el.color_hex
+            assert got_el.fill_hex == snap_el.fill_hex
+            assert got_el.line_hex == snap_el.line_hex
+            assert got_el.font == snap_el.font
+            assert got_el.font_size_pt == snap_el.font_size_pt
+            assert (got_el.x_in, got_el.y_in, got_el.w_in, got_el.h_in) == (
+                snap_el.x_in,
+                snap_el.y_in,
+                snap_el.w_in,
+                snap_el.h_in,
+            )
+    assert json.loads(ops_new.model_dump_json()) == ops_snap
     assert len(ops_expected.get("ops", [])) >= len(sp.pages)
 
 

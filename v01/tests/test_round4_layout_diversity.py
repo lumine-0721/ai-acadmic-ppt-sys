@@ -380,7 +380,7 @@ def test_round4_layout_diversity_gate_rules_adjacent_count_and_legacy_cap(tmp_pa
             ],
         )
 
-    # (a) Adjacent duplicate must fail even with 5 distinct layouts across 6 slides
+    # (a) Adjacent duplicate emits warning (never hard fail) when distinct layout count meets target
     d1 = tmp_path / "adj"
     d1.mkdir()
     write_contract(
@@ -400,9 +400,28 @@ def test_round4_layout_diversity_gate_rules_adjacent_count_and_legacy_cap(tmp_pa
     g1 = {r.gate: r for r in check_gates(d1).results}["layout_diversity"]
     assert g1.status == "warn" and "adjacent" in g1.detail
 
-    # (b) 7 pages with only 3 distinct layouts must fail (need >= 5)
+    # (b) 7 pages with only 3 distinct layouts must fail (need >= 5), even when slide_plan.json is present
+    from pptv01.contracts import PageRole, PointGroup, SlidePage
+
     d2 = tmp_path / "few"
     d2.mkdir()
+    write_contract(
+        SlidePlan(
+            run_id=RID,
+            status="provisional",
+            narrative="7-page plan with >=5 realizable layouts.",
+            pages=[
+                SlidePage(page_id="S001", page_role=PageRole.cover, title="Cover", goal="g", key_points=["Sub"], content_summary="s", speaker_notes="N1. N2.", visual_intent="cover"),
+                SlidePage(page_id="S002", page_role=PageRole.section_divider, title="Sec", goal="g", key_points=["Intro"], content_summary="s", speaker_notes="N1. N2.", visual_intent="sec"),
+                SlidePage(page_id="S003", page_role=PageRole.content, title="Two", goal="g", key_points=["A", "B"], groups=[PointGroup(heading="L", points=["A"]), PointGroup(heading="R", points=["B"])], content_summary="s", speaker_notes="N1. N2.", visual_intent="two"),
+                SlidePage(page_id="S004", page_role=PageRole.content, title="Three", goal="g", key_points=["A", "B", "C"], groups=[PointGroup(heading="G1", points=["A"]), PointGroup(heading="G2", points=["B"]), PointGroup(heading="G3", points=["C"])], content_summary="s", speaker_notes="N1. N2.", visual_intent="three"),
+                SlidePage(page_id="S005", page_role=PageRole.content, title="List", goal="g", key_points=["P1", "P2", "P3"], content_summary="s", speaker_notes="N1. N2.", visual_intent="list"),
+                SlidePage(page_id="S006", page_role=PageRole.content, title="More", goal="g", key_points=["P1", "P2", "P3"], content_summary="s", speaker_notes="N1. N2.", visual_intent="list"),
+                SlidePage(page_id="S007", page_role=PageRole.summary, title="End", goal="g", key_points=["Takeaway"], content_summary="s", speaker_notes="N1. N2.", visual_intent="end"),
+            ],
+        ),
+        d2 / "slide_plan.json",
+    )
     write_contract(
         PageDesign(
             run_id=RID,

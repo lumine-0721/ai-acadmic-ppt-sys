@@ -201,13 +201,15 @@ def _build_page_items(
                 )
             )
         elif kind in (UserRequestKind.chart, UserRequestKind.statistic):
-            from pptv01.g_build.chart_rules import format_chart_source_line
+            from pptv01.g_build.chart_rules import format_chart_source_with_audit
 
-            chart_attr = (
-                format_chart_source_line(asset.source_name, asset.license_or_terms or "CC BY 4.0")
-                if (asset and asset.source_name)
-                else format_chart_source_line(attr, "CC BY 4.0")
+            lic_raw = (
+                (asset.license_or_terms or "").strip()
+                if asset is not None
+                else ((req.provided.license or "").strip() if (req and req.provided) else "")
             )
+            src_raw = (asset.source_name or "").strip() if asset is not None else attr
+            chart_attr, _lic_missing = format_chart_source_with_audit(src_raw, lic_raw)
             real_visuals.append(
                 SlotItem(
                     slot_type="chart",
@@ -427,6 +429,12 @@ def run_stage_f(
     problems = validate_page_design(design, slide_plan, production, mapping, reg, uir, run_dir)
     if problems:
         raise LayoutRuleError("page design validation failed:\n- " + "\n- ".join(problems))
+    any_license_missing = any(
+        "许可：未知（未核实）" in (v.attribution or "")
+        for vis_list in real_visuals_all
+        for v in vis_list
+        if v.slot_type in ("chart", "table")
+    )
     write_contract(design, run_dir / ARTIFACT)
     (run_dir / LAYOUT_SELECTION_ARTIFACT).write_text(
         json.dumps(
@@ -436,6 +444,7 @@ def run_stage_f(
                 theme_method=theme_method,
                 theme_runner_up=theme_runner_up,
                 runner_up_missing=theme_runner_up_missing,
+                license_missing=any_license_missing,
             ),
             ensure_ascii=False,
             indent=2,

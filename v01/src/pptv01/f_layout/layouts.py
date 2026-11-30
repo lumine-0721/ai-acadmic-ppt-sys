@@ -153,17 +153,17 @@ def eligible_layouts_for_page(
 ) -> dict[str, float]:
     """Return catalog layouts structurally compatible with ``page`` (hard eligibility only, no scoring)."""
     del placeholders, concise, citations, research_claims
-    role = getattr(page, "page_role", PageRole.content)
+    role = getattr(page, "page_role", None) or PageRole.content
     groups = list(getattr(page, "groups", ()) or ())
     has_vis = bool(real_visuals)
     elig: list[str] = []
     if role is PageRole.cover:
-        elig = ["cover", "statement"]
+        elig = ["cover"]
     elif role is PageRole.section_divider:
-        elig = ["section_divider", "statement"]
+        elig = ["section_divider"]
+    elif has_vis:
+        elig = ["media_text", "full_visual"]
     else:
-        if has_vis:
-            elig.extend(["media_text", "full_visual"])
         if len(groups) == 2:
             elig.append("two_column")
         elif len(groups) == 3:

@@ -293,7 +293,7 @@ def _theme_from_dict(data: dict[str, Any]) -> ThemeTokens:
     ]
     series = _complete_graph_colors(
         tuple(str(c) for c in seeds),
-        str(data.get("background", "#FFFFFF")),
+        str(data["primary"]),
         count=10,
     )
     return ThemeTokens(

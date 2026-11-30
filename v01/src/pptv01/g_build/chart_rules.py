@@ -131,13 +131,18 @@ def select_chart_type(
 
     # Rule 5: Part-of-whole (single positive series, <= 6 items, sums ~100% or explicit share semantics)
     if len(series) == 1 and 2 <= len(cats) <= 6:
-        vals = [float(v) for v in series[0].get("values", [])]
+        vals: list[float] = []
+        for v in series[0].get("values", []):
+            try:
+                vals.append(float(v))
+            except (TypeError, ValueError):
+                continue
         if vals and all(v > 0 for v in vals):
             total = sum(vals)
-            near_100 = 95.0 <= total <= 105.0
-            near_1 = 0.95 <= total <= 1.05
+            near_100 = 99.0 <= total <= 101.0
+            near_1 = 0.99 <= total <= 1.01
             share_hint = bool(_SHARE_HINT_RE.search(combined_hint)) or (data_kind or "").strip().lower() in ("part_of_whole", "share", "proportion")
-            if near_100 or (near_1 and share_hint) or (share_hint and total > 0 and len(cats) <= 5):
+            if near_100 or (near_1 and share_hint):
                 if _DOUGHNUT_HINT_RE.search(combined_hint) or (data_kind or "").strip().lower() == "doughnut":
                     return ChartSelection(
                         chart_type="doughnut",
@@ -167,12 +172,34 @@ def select_chart_type(
     )
 
 
-def format_chart_source_line(source_name: str, license_str: str = "CC BY 4.0") -> str:
-    """Format visible chart attribution line: '数据来源：<name>（CC BY 4.0）'."""
+UNKNOWN_LICENSE_LABEL = "许可：未知（未核实）"
+
+
+def format_chart_source_with_audit(source_name: str, license_str: str = "") -> tuple[str, bool]:
+    """Format visible chart attribution line without ever fabricating an unverified license.
+
+    Returns ``(formatted_line, license_missing)``. When ``license_str`` is blank and no license
+    is already present inside ``source_name``, appends ``（许可：未知（未核实））`` and returns
+    ``license_missing=True``.
+    """
     name = (source_name or "").strip() or "公开数据集"
     lic = (license_str or "").strip()
+    if lic.casefold() in ("unknown", "unverified", "unspecified", "none", "n/a", "null", "未知", "未核实"):
+        lic = ""
     if name.startswith("数据来源："):
-        return name
-    if lic and lic.casefold() not in name.casefold():
-        return f"数据来源：{name}（{lic}）"
-    return f"数据来源：{name}"
+        has_lic = bool(lic) or any(tok in name.casefold() for tok in ("cc ", "mit", "apache", "bsd", "public domain", "cc0", "许可："))
+        return name, (not has_lic)
+    if lic:
+        if lic.casefold() not in name.casefold():
+            return f"数据来源：{name}（{lic}）", False
+        return f"数据来源：{name}", False
+    # Never fabricate a license name (e.g. CC BY 4.0) when metadata is absent
+    if any(tok in name.casefold() for tok in ("cc by", "cc0", "public domain", "mit", "apache", "bsd", "odbl")):
+        return f"数据来源：{name}", False
+    return f"数据来源：{name}（{UNKNOWN_LICENSE_LABEL}）", True
+
+
+def format_chart_source_line(source_name: str, license_str: str = "") -> str:
+    """Format visible chart attribution line (never fabricates a license when empty)."""
+    line, _missing = format_chart_source_with_audit(source_name, license_str)
+    return line

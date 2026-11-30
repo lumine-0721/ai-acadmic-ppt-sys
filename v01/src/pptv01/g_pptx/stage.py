@@ -39,7 +39,7 @@ from pptv01.contracts import (
     UserInputRequests,
 )
 from pptv01.d_retrieve.license import needs_attribution
-from pptv01.g_build.chart_rules import format_chart_source_line, select_chart_type
+from pptv01.g_build.chart_rules import format_chart_source_with_audit, select_chart_type
 from pptv01.user_requests import mark_placeholders_rendered
 
 _PPTX_CHART_TYPES: dict[str, XL_CHART_TYPE] = {
@@ -245,8 +245,12 @@ def _add_chart_element(
         explicit_chart_type=(str(chart_meta.get("chart_type") or "").strip() or None),
     )
     src_name = str(chart_meta.get("source_name") or src).strip()
-    lic_str = str(chart_meta.get("license") or "CC BY 4.0").strip()
-    src_line = format_chart_source_line(src_name, lic_str)
+    lic_str = str(
+        chart_meta.get("license")
+        or (req.provided.license if (req and req.provided) else "")
+        or ""
+    ).strip()
+    src_line, lic_missing = format_chart_source_with_audit(src_name, lic_str)
 
     if sel.chart_type == "table":
         cols = [str(chart_meta.get("x_label") or "Category"), *[s["name"] for s in series_dicts]]
@@ -309,7 +313,7 @@ def _add_chart_element(
         r.font.size = Pt(11)
         r.font.color.rgb = RGBColor(0x47, 0x55, 0x69)
 
-    return src, src_line, sel.draco_rule
+    return src, src_line, sel.draco_rule, lic_missing
 
 
 def _add_table_element(slide, el: DesignElement, run_dir: Path, req: UserInputRequest | None) -> str:
@@ -356,7 +360,10 @@ def _add_diagram_json_element(slide, el: DesignElement, run_dir: Path) -> list[s
     for i, node in enumerate(nodes):
         nx = el.x_in + 0.1 + i * (box_w + gap)
         if nx + box_w > el.x_in + el.w_in:
-            break
+            raise DeckGenerationError(
+                f"diagram JSON {data_path} has {n} nodes which cannot fit in the slot "
+                f"({el.w_in:.2f}x{el.h_in:.2f} in); do not silently drop nodes"
+            )
         sh = slide.shapes.add_shape(
             MSO_SHAPE.ROUNDED_RECTANGLE, Inches(nx), Inches(y_mid), Inches(box_w), Inches(box_h)
         )
@@ -483,12 +490,13 @@ def run_stage_g(
                     for other in page.elements
                 )
                 hint_txt = f"{sp_page.title} {sp_page.visual_intent}" if sp_page else ""
-                src, src_line, draco_rule = _add_chart_element(
+                src, src_line, draco_rule, lic_missing = _add_chart_element(
                     slide, el, run_dir, req, hint=hint_txt, has_src_cap=has_src_cap
                 )
                 prov, _ = _verify_and_collect_provenance(page, el, reg_by_id, uir_by_id, page_texts)
                 base_note = prov or f"Chart data source: {src}"
-                note_lines.append(f"{base_note} | {src_line} [draco_rule={draco_rule}]")
+                lic_tag = " license_missing=true" if lic_missing else ""
+                note_lines.append(f"{base_note} | {src_line} [draco_rule={draco_rule}{lic_tag}]")
                 continue
 
             if el.kind is ElementKind.table:

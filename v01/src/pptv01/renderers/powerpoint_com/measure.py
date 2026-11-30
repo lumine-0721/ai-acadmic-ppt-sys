@@ -103,8 +103,10 @@ def measure_presentation(
                                 text_length=len(txt.strip()),
                             )
                         )
-                    except Exception:
-                        continue
+                    except Exception as e:
+                        raise RenderExecutionError(
+                            f"failed to measure shape {getattr(sh, 'Name', '?')!r} on {pid}: {e}"
+                        ) from e
         finally:
             sess.close_presentation(pres)
 

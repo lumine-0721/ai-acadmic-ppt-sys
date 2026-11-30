@@ -120,6 +120,12 @@ def _parse_theme_choice(
             raise ValueError(f"unknown runner_up {ru!r}; must be one of {sorted(THEMES)}")
         if ru == cand:
             raise ValueError(f"runner_up {ru!r} must differ from selected theme_id {cand!r}")
+        ru_hit = _check_anti_pick(ru, production, presets or {})
+        if ru_hit is not None:
+            raise ValueError(
+                f"anti-pick violation: runner_up {ru!r} lists {ru_hit!r} in avoid_for; "
+                "choose a domain-appropriate runner_up"
+            )
         return cand, rat, ru, False
 
     return cand, rat, None, True

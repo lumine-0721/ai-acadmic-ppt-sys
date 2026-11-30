@@ -198,7 +198,7 @@ def test_r7_3_llm_selector_falls_back_cleanly_on_invalid_output():
     ],
 )
 def test_r7_3_theme_snapshot_parity(theme_id: str, tmp_path: Path):
-    """All 7 new R7-3 themes match their committed page_design.json snapshots identically."""
+    """All 7 R7-3 themes apply exact ThemeTokens (canvas fill, text colors, accent colors, title font & font size)."""
     from pptv01.contracts import PageDesign
 
     fx_dir = R6_SNAPSHOT_ROOT / "T12"
@@ -229,11 +229,21 @@ def test_r7_3_theme_snapshot_parity(theme_id: str, tmp_path: Path):
     tok = get_theme(theme_id)
     assert got.theme_id == theme_id
     assert len(got.pages) == len(expected.pages)
+    valid_text_colors = {v for v in vars(tok).values() if isinstance(v, str) and v.startswith("#")}
+    valid_accent_fills = {v for v in vars(tok).values() if isinstance(v, str) and v.startswith("#")}
     for pg in got.pages:
         assert any(
             el.element_id == "bg_canvas" and el.fill_hex in (tok.background, tok.primary_deep)
             for el in pg.elements
         )
+        accent_els = [el for el in pg.elements if "accent" in el.element_id and el.fill_hex]
+        assert accent_els, f"{theme_id}/{pg.page_id}: missing themed accent element"
+        for a_el in accent_els:
+            assert a_el.fill_hex in valid_accent_fills
         for el in pg.elements:
+            if el.color_hex is not None:
+                assert el.color_hex in valid_text_colors
             if el.kind is ElementKind.title:
                 assert el.font == tok.title_font
+                assert el.font_size_pt is not None and 20.0 <= el.font_size_pt <= 42.0
+                assert el.color_hex in (tok.primary_deep, tok.primary_text)

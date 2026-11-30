@@ -42,7 +42,11 @@ ROLE_EXEMPT_REASONS: dict[str, str] = {
 
 
 def infer_page_role(page: PageDesignEntry) -> tuple[str, bool, str]:
-    """Infer occupancy page role from actual elements/content (never exempt bullet-bearing content by layout_id).
+    """Infer occupancy page role from actual elements/content and catalog rhythm.
+
+    Pure covers/dividers/quotes and breathing catalog layouts (e.g., ``statement``) within declared max
+    budgets are exempt; bullet-bearing covers and visual-required layouts missing visuals (e.g., empty
+    ``full_visual``) are never exempt.
 
     Adds the single J1c catalog exemption: when the raw ``layout_id`` is a catalog layout with
     ``rhythm == "breathing"`` AND actual rendered content does not exceed the layout's declared
@@ -78,6 +82,10 @@ def infer_page_role(page: PageDesignEntry) -> tuple[str, bool, str]:
                 for el in page.elements
                 if el.kind in (ElementKind.title, ElementKind.body, ElementKind.bullet)
             )
+            # Required visual slots (e.g. full_visual.chart min_items=1) must actually be present.
+            # visual_slots is a @property returning a tuple, not a method.
+            if any(s.min_items >= 1 for s in spec.visual_slots) and not has_real_visual:
+                return "content", False, ""
             # Cover with multi-line bullets or content exceeding declared max is NOT exempt (R8-3)
             if raw_lid == "cover" and (bullet_els or body_point_lines > max(spec.max_total_items(), 1)):
                 return "content", False, ""
@@ -556,7 +564,8 @@ def score_occupancy(
             max_col_void_in=0.0,
         )
 
-    void_fail = bool(merged and max_void_in >= VOID_MAX_IN)
+    # An empty content band is the worst underfill (merged==[]), not a pass.
+    void_fail = max_void_in >= VOID_MAX_IN
     col_void_fail = max_col_void_in >= VOID_MAX_IN
     passed = (not void_fail) and (not col_void_fail) and cell_res.filled
     parts: list[str] = []

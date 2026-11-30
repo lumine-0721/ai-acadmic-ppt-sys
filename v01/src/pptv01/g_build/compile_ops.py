@@ -39,7 +39,7 @@ from pptv01.contracts import (
 from pptv01.d_retrieve.license import needs_attribution
 from pptv01.theme import ACADEMIC_DEFAULT_THEME, ThemeTokens, get_theme
 
-from .chart_rules import format_chart_source_line, select_chart_type
+from .chart_rules import format_chart_source_with_audit, select_chart_type
 
 ARTIFACT_OPS = "deck_ops.json"
 
@@ -655,8 +655,15 @@ def compile_deck_ops(
                     explicit_chart_type=(str(chart_meta.get("chart_type") or "").strip() or None),
                 )
                 src_name = str(chart_meta.get("source_name") or chart_src or srcs[0]).strip()
-                lic_str = str(chart_meta.get("license") or "CC BY 4.0").strip()
-                src_line = format_chart_source_line(src_name, lic_str)
+                asset_rec = reg_by_id.get(el.asset_id) if el.asset_id else None
+                req_rec = uir_by_id.get(el.request_id) if el.request_id else None
+                lic_str = str(
+                    chart_meta.get("license")
+                    or (asset_rec.license_or_terms if asset_rec else "")
+                    or (req_rec.provided.license if (req_rec and req_rec.provided) else "")
+                    or ""
+                ).strip()
+                src_line, lic_missing = format_chart_source_with_audit(src_name, lic_str)
 
                 if sel.chart_type == "table":
                     shape_name = _bound_shape_name("TABLE", el)
@@ -705,6 +712,7 @@ def compile_deck_ops(
                                 "draco_rule": sel.draco_rule,
                                 "draco_rationale": sel.rationale,
                                 "source_line": src_line,
+                                "license_missing": lic_missing,
                                 "title": chart_title,
                                 "categories": cats,
                                 "series": series,
@@ -759,7 +767,8 @@ def compile_deck_ops(
                             },
                         )
                     )
-                note_lines.append(f"{note} | {src_line} [draco_rule={sel.draco_rule}]")
+                lic_tag = " license_missing=true" if lic_missing else ""
+                note_lines.append(f"{note} | {src_line} [draco_rule={sel.draco_rule}{lic_tag}]")
                 page_sources.extend(all_refs)
                 continue
 
