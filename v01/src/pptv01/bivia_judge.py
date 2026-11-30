@@ -107,6 +107,7 @@ class CascadeUsage:
     calls: dict[str, int] = field(default_factory=lambda: {"fast": 0, "deep": 0})
     paths: dict[str, int] = field(default_factory=lambda: {"fast": 0, "fast>deep": 0})
     billable_tokens: int = 0
+    deep_escalations: int = 0
     elapsed: float = 0.0
 
     def accumulate_into(self, stats: dict[str, Any]) -> None:
@@ -115,10 +116,14 @@ class CascadeUsage:
             dest = stats.setdefault(name, {})
             for key, value in values.items():
                 dest[key] = dest.get(key, 0) + value
-        stats["billable_tokens"] = stats.get("billable_tokens", 0) + self.billable_tokens
+        for key, value in (("billable_tokens", self.billable_tokens),
+                           ("deep_escalations", self.deep_escalations),
+                           ("deep_http_attempts", self.calls["deep"])):
+            stats[key] = stats.get(key, 0) + value
 
     def report(self) -> dict[str, Any]:
-        return {"calls": self.calls.copy(), "paths": self.paths.copy(), "billable_tokens": self.billable_tokens}
+        return {"calls": self.calls.copy(), "paths": self.paths.copy(), "billable_tokens": self.billable_tokens,
+                "deep_escalations": self.deep_escalations, "deep_http_attempts": self.calls["deep"]}
 
 
 
@@ -276,7 +281,7 @@ class BiviaJudge:
     ) -> None:
         self._clock = clock
         self._deadline: float | None = None
-        self._deep_calls = 0
+        self._deep_escalations = 0
         self.usage = CascadeUsage()
         self._api_key = api_key
         self.threshold = threshold
@@ -393,10 +398,11 @@ class BiviaJudge:
                     if remaining <= 0:
                         return JudgeVerdict("not_run", reason="time_budget")
                     timeout = min(timeout, remaining)
-                    if mode == "deep":
-                        if self._deep_calls >= BIVIA_MAX_DEEP_CALLS_PER_RUN:
+                    if mode == "deep" and attempt == 0:
+                        if self._deep_escalations >= BIVIA_MAX_DEEP_CALLS_PER_RUN:
                             return JudgeVerdict("uncertain", reason="deep_budget")
-                        self._deep_calls += 1
+                        self._deep_escalations += 1
+                        self.usage.deep_escalations += 1
                     self.usage.calls[mode] += 1
                 response = self._client.post(f"{BASE_URL}/boolean", json=payload, headers=headers, timeout=timeout)
                 try:

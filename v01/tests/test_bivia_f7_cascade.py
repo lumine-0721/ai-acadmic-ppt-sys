@@ -79,15 +79,15 @@ def test_errors_and_retries_count_actual_http(monkeypatch, status, failed_mode):
     assert judge.usage.billable_tokens == 4 * len(prefix) + (len(failures) if status == 503 else 0)
 
 
-def test_deep_quota_spans_stages_and_counts_retries(monkeypatch):
+def test_deep_quota_spans_stages_and_excludes_http_retries(monkeypatch):
     monkeypatch.setattr(bj, "_sleep", lambda _: None)
-    judge, sent = scripted([answer(p=.96), 503, answer()] + [answer(p=.96), answer()] * 28 + [answer(p=.96)])
-    for _ in range(29):
+    judge, sent = scripted([answer(p=.96), 503, answer()] + [answer(p=.96), answer()] * 29 + [answer(p=.96)])
+    for _ in range(30):
         with bj.bivia_session(judge, {}, stage=True):
             assert judge.judge_cascade("q", "").outcome == "pass"
     v = judge.judge_cascade("q", "")
     assert (v.outcome, v.reason) == ("uncertain", "deep_budget")
-    assert [p["mode"] for p in sent].count("deep") == 30 and sent[-1]["mode"] == "fast"
+    assert [p["mode"] for p in sent].count("deep") == 31 and sent[-1]["mode"] == "fast"
 
 
 @pytest.mark.parametrize("raw", ["nan", "inf", "0", "0.5", "1.5", "abc"])
@@ -172,7 +172,10 @@ def test_c_one_reask_with_attempts(tmp_path, second):
         assert len(reqs.requirements) == 2
     assert len(client.calls) == len(attempts) == 2 and "A001: bivia veto" in client.calls[1][-1]["content"]
     assert attempts[-1]["kind"] == "bivia_reask" and bool(attempts[-1]["error"]) == (second == "no")
-    assert stats["veto"] == (2 if second == "no" else 1) and stats["calls"] == {"fast": 4, "deep": 0}
+    assert stats.get("veto", 0) == 0
+    assert stats.get("pass", 0) == (0 if second == "no" else 2)
+    assert stats["reask_outcomes"] == ({"veto": 2, "pass": 2} if second == "no" else {"veto": 1, "pass": 1})
+    assert stats["calls"] == {"fast": 4, "deep": 0}
 
 
 def test_runner_failed_c_persists_trace_substep_and_billing(tmp_path):
@@ -186,7 +189,8 @@ def test_runner_failed_c_persists_trace_substep_and_billing(tmp_path):
     config = report.tool_config["bivia_judge"]
     assert (config["policy"], config["fast_decisive_p"], config["deep_min_p"]) == ("f7-cascade-1", .985, .90)
     assert config["stages"]["C"]["calls"] == {"fast": 4, "deep": 0}
-    assert config["stages"]["C"]["billable_tokens"] == 16 and config["counts"]["veto"] == 2
+    assert config["stages"]["C"]["billable_tokens"] == 16 and config["counts"]["veto"] == 0
+    assert config["stages"]["C"]["reask_outcomes"] == {"veto": 2, "pass": 2}
 
 
 @pytest.mark.parametrize("stage", ["E", "H"])

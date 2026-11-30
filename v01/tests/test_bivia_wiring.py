@@ -325,7 +325,8 @@ def test_stage_c_veto_once_per_object_per_reask_round(tmp_path):
     with pytest.raises(RequirementRuleError, match="A001: bivia veto"):
         run_stage_c(pp, sp, client, tmp_path, bivia=_judge_with(handler), bivia_stats_out=stats)
     assert len(client.calls) == 2 and len(requests) == 8
-    assert stats["veto"] == stats["pass"] == 2
+    assert stats["reask_outcomes"] == {"veto": 2, "pass": 2}
+    assert stats.get("veto", 0) == stats.get("pass", 0) == 0
     assert stats["calls"] == {"fast": 4, "deep": 4}
     assert not (tmp_path / "asset_requirements.json").exists()
 
@@ -561,7 +562,8 @@ def test_stage_h_sparse_stats_render_missing_counts_as_zero(tmp_path):
     report, _ = run_stage_h(
         pptx_path, splan, tmp_path, **kwargs, bivia=_abstaining_judge([]), bivia_stats_out=stats,
     )
-    assert set(stats) == {"uncertain", "calls", "paths", "billable_tokens"} and stats["uncertain"] > 0
+    assert set(stats) == {"uncertain", "calls", "paths", "billable_tokens", "deep_escalations", "deep_http_attempts"}
+    assert stats["uncertain"] > 0
     assert (f"bivia_judge: pass=0, not_vetoed=0, veto=0, uncertain={stats['uncertain']}, not_run=0"
             in report.diagnostics)
 

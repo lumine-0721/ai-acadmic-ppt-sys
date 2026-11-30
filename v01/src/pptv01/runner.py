@@ -171,11 +171,16 @@ def _bivia_tool_config(
         return {"enabled": False, "status": "not_run"}
     combined = {k: c_stats.get(k, 0) + e_stats.get(k, 0) + h_stats.get(k, 0) for k in new_bivia_stats()}
     total = sum(combined.values())
-    status = "not_run" if (total > 0 and combined["not_run"] == total) else "active"
+    # Failed C runs may have no adopted outcomes; attempts still describe gate activity.
+    discarded = c_stats.get("reask_outcomes", {})
+    verdicts = total + sum(discarded.values())
+    not_run = combined["not_run"] + discarded.get("not_run", 0)
+    status = "not_run" if (verdicts > 0 and not_run == verdicts) else "active"
     return {
         "enabled": True,
         "status": status,
-        "threshold": bivia.threshold,
+        "legacy_direct_threshold": bivia.threshold,
+        "threshold_applies_to": "judge_boolean direct calls only",
         "policy": BIVIA_CASCADE_POLICY,
         "fast_decisive_p": BIVIA_FAST_DECISIVE_P,
         "deep_min_p": BIVIA_DEEP_MIN_P,

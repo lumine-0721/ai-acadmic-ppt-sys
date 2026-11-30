@@ -171,9 +171,13 @@ def run_stage_c(
     reqs: AssetRequirements = res.value
     with bivia_session(bivia, bivia_stats_out, stage=True) as eff_bivia:
         if eff_bivia is not None:
+            outcomes: dict[str, Any] = {}
             try:
-                reqs = _apply_bivia_c_gate(reqs, eff_bivia, bivia_stats_out)
+                reqs = _apply_bivia_c_gate(reqs, eff_bivia, outcomes)
             except RequirementRuleError as veto:
+                discarded, outcomes = outcomes, {}
+                if bivia_stats_out is not None:
+                    discarded = bivia_stats_out.setdefault("reask_outcomes", discarded)
                 # Exactly one semantic reask, outside the JSON/schema repair loop.
                 previous = res.attempts[-1]
                 previous["error"] = str(veto)
@@ -186,10 +190,15 @@ def run_stage_c(
                                                   {"role": "user", "content": correction}])
                     attempt["raw"] = raw
                     revised = build_requirements(extract_json(raw), production, slide_plan, notes)
-                    reqs = _apply_bivia_c_gate(revised, eff_bivia, bivia_stats_out)
+                    reqs = _apply_bivia_c_gate(revised, eff_bivia, outcomes)
                 except (ValueError, LLMError) as exc:
+                    for outcome, count in outcomes.items():
+                        discarded[outcome] = discarded.get(outcome, 0) + count
                     attempt["error"] = str(exc)
                     raise RequirementRuleError(str(exc), res.attempts) from exc
+            if bivia_stats_out is not None:
+                for outcome, count in outcomes.items():
+                    bivia_stats_out[outcome] = bivia_stats_out.get(outcome, 0) + count
     if run_dir is not None:
         write_contract(reqs, run_dir / ARTIFACT)
     return reqs, res.attempts
