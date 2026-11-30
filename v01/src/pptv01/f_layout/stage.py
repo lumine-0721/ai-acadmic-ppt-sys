@@ -28,6 +28,7 @@ from pptv01.contracts import (
     CANVAS_W_IN,
     PageDesign,
     PageDesignEntry,
+    PageRole,
     ProductionPlan,
     ResearchRecord,
     SCHEMA_VERSION,
@@ -58,6 +59,11 @@ from .layouts import (
     compile_layout,
     eligible_layouts_for_page,
     select_deck_layouts,
+)
+from .citations import (
+    CITATIONS_ARTIFACT,
+    build_deck_citations,
+    write_citations_artifact,
 )
 from .preview import render_schematic_preview
 from .select import LAYOUT_SELECTION_ARTIFACT, PageLayoutChoice, _default_slot_map_for_layout, select_deck_layouts_ls
@@ -393,7 +399,23 @@ def run_stage_f(
     ]
     real_visuals_all = [x[0] for x in per_page_items]
     placeholders_all = [x[1] for x in per_page_items]
-    citations_all = [x[2] for x in per_page_items]
+    raw_citations_all = [x[2] for x in per_page_items]
+
+    deck_citations = build_deck_citations(
+        production.run_id,
+        slide_plan,
+        mapping,
+        reg,
+        uir,
+        run_dir,
+    )
+    citations_all = [
+        deck_citations.per_page_short.get(p.page_id, [])
+        if getattr(p, "page_role", None) not in (PageRole.cover, PageRole.section_divider)
+        or bool(raw_citations_all[idx])
+        else []
+        for idx, p in enumerate(slide_plan.pages)
+    ]
 
     ls_result = select_deck_layouts_ls(
         slide_plan.pages,
@@ -426,7 +448,9 @@ def run_stage_f(
         theme_rationale=theme_rationale,
         pages=pages,
     )
-    problems = validate_page_design(design, slide_plan, production, mapping, reg, uir, run_dir)
+    problems = validate_page_design(
+        design, slide_plan, production, mapping, reg, uir, run_dir, deck_citations=deck_citations
+    )
     if problems:
         raise LayoutRuleError("page design validation failed:\n- " + "\n- ".join(problems))
     any_license_missing = any(
@@ -436,6 +460,7 @@ def run_stage_f(
         if v.slot_type in ("chart", "table")
     )
     write_contract(design, run_dir / ARTIFACT)
+    write_citations_artifact(deck_citations, run_dir)
     (run_dir / LAYOUT_SELECTION_ARTIFACT).write_text(
         json.dumps(
             ls_result.to_artifact_dict(

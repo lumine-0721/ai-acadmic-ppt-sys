@@ -440,10 +440,14 @@ def run_stage_g(
     prs.slide_height = Inches(design.pages[0].canvas_height_in)
     blank_layout = prs.slide_layouts[6]
 
+    from pptv01.f_layout.citations import append_citation_notes, load_citations_artifact
+
+    citations_data = load_citations_artifact(run_dir)
     rendered_placeholders: set[str] = set()
     sp_by_id = {p.page_id: p for p in slide_plan.pages}
+    total_pages = len(design.pages)
 
-    for page in design.pages:
+    for page_idx, page in enumerate(design.pages):
         slide = prs.slides.add_slide(blank_layout)
         note_lines: list[str] = [f"Page {page.page_id}"]
         sp_page = sp_by_id.get(page.page_id)
@@ -513,6 +517,13 @@ def run_stage_g(
         for aid, a in reg_by_id.items():
             if a.type and a.type.value == "reference" and aid in page_texts:
                 note_lines.append(f"[{aid}] {a.source_name}: {a.source_url} ({a.license_or_terms})")
+
+        append_citation_notes(
+            note_lines,
+            citations_data=citations_data,
+            page_id=page.page_id,
+            is_last_slide=(page_idx == total_pages - 1),
+        )
 
         slide.notes_slide.notes_text_frame.text = "\n".join(note_lines)
 

@@ -445,11 +445,15 @@ def compile_deck_ops(
         op_counter += 1
         return f"OP{op_counter:04d}"
 
+    from pptv01.f_layout.citations import append_citation_notes, load_citations_artifact
+
+    citations_data = load_citations_artifact(run_dir)
     ops: list[DeckOp] = []
     canvas_w = design.pages[0].canvas_width_in
     canvas_h = design.pages[0].canvas_height_in
+    total_pages = len(design.pages)
 
-    for page in design.pages:
+    for page_idx, page in enumerate(design.pages):
         has_title = any(e.kind is ElementKind.title for e in page.elements)
         slide_layout = "title_only" if has_title else "blank"
         page_layout_id = page.layout_id or page.layout_name
@@ -844,6 +848,14 @@ def compile_deck_ops(
                 note_lines.append(f"[{aid}] {a.source_name}: {a.source_url} ({a.license_or_terms})")
                 if a.source_url:
                     page_sources.append(a.source_url)
+
+        append_citation_notes(
+            note_lines,
+            citations_data=citations_data,
+            page_id=page.page_id,
+            is_last_slide=(page_idx == total_pages - 1),
+            page_sources=page_sources,
+        )
 
         ops.append(
             DeckOp(

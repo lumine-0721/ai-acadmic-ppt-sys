@@ -1,0 +1,36 @@
+[
+  {
+    "id": "A001",
+    "type": "article-journal",
+    "title": "Urban Heat Island Mitigation Through Cool Pavements and Urban Forestry",
+    "author": [
+      {"family": "Oke", "given": "Timothy R."},
+      {"family": "Mills", "given": "Gerald"}
+    ],
+    "issued": {"date-parts": [[2017]]},
+    "container-title": "Journal of Applied Meteorology and Climatology",
+    "DOI": "10.1175/JAMC-D-16-0001.1",
+    "URL": "https://doi.org/10.1175/JAMC-D-16-0001.1"
+  },
+  {
+    "id": "A002",
+    "type": "article-journal",
+    "title": "人工智能在医学影像诊断中的临床验证进展",
+    "author": [
+      {"literal": "张伟"},
+      {"literal": "李娜"}
+    ],
+    "issued": {"date-parts": [[2024]]},
+    "container-title": "中华医学杂志",
+    "DOI": "10.3760/cma.j.cn112137-20240101-00001",
+    "URL": "https://doi.org/10.3760/cma.j.cn112137-20240101-00001"
+  },
+  {
+    "id": "R001",
+    "type": "webpage",
+    "title": "Urban heat island",
+    "container-title": "Wikipedia",
+    "URL": "https://en.wikipedia.org/wiki/Urban_heat_island",
+    "accessed": {"date-parts": [[2026, 11, 30]]}
+  }
+]

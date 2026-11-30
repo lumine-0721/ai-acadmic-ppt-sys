@@ -953,6 +953,11 @@ def _acquire_reference(ctx: _Ctx, rq: AssetRequirement) -> AssetRecord:
     rel = f"assets/{rq.asset_id}.json"
     (ctx.run_dir / "assets").mkdir(exist_ok=True)
     (ctx.run_dir / rel).write_text(json.dumps(rec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    from pptv01.f_layout.citations import reference_record_to_csl_json
+
+    csl_rel = f"assets/{rq.asset_id}.csl.json"
+    csl_obj = reference_record_to_csl_json(rq.asset_id, rec)
+    (ctx.run_dir / csl_rel).write_text(json.dumps(csl_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     cand_log.append(CandidateRecord(title=w.title, url=rec["url"], origin=w.origin, decision="selected",
                                     reason=("exact title of the cited publication" if exact and score == 1.0 else
                                             f"embedding score {score:.2f}" if score is not None else "structural rules only"),

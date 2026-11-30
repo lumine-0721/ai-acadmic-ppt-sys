@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from pptv01 import textcheck
 from pptv01.contracts import (
@@ -91,6 +92,8 @@ def validate_page_design(
     reg: AssetRegistry,
     uir: UserInputRequests | None,
     run_dir: Path,
+    *,
+    deck_citations: Any | None = None,
 ) -> list[str]:
     problems: list[str] = []
     run_dir = Path(run_dir)
@@ -173,6 +176,41 @@ def validate_page_design(
                     if not has_ph:
                         problems.append(f"{pid}: missing PLACEHOLDER_{r.request_id} element for open/placeholder request")
 
+    # Build mapping from (page_id, asset_id/request_id) -> "[n]" for CSL-numbered reference citations
+    cited_markers: dict[tuple[str, str], str] = {}
+    if deck_citations is not None:
+        by_num = {e.number: e for e in deck_citations.entries}
+        for pid, nums in deck_citations.per_page_numbers.items():
+            for num in nums:
+                ent = by_num.get(num)
+                if ent is None:
+                    continue
+                if ent.asset_id:
+                    cited_markers[(pid, ent.asset_id)] = f"[{num}]"
+                if ent.key:
+                    cited_markers[(pid, ent.key)] = f"[{num}]"
+    else:
+        from .citations import load_citations_artifact
+
+        cit_data = load_citations_artifact(run_dir)
+        if cit_data and isinstance(cit_data.get("entries"), list):
+            by_num_d = {
+                int(e["number"]): e
+                for e in cit_data["entries"]
+                if isinstance(e, dict) and isinstance(e.get("number"), int)
+            }
+            for pid, nums in (cit_data.get("per_page") or {}).items():
+                if not isinstance(nums, list):
+                    continue
+                for num in nums:
+                    ent = by_num_d.get(int(num)) if isinstance(num, int) else None
+                    if ent is None:
+                        continue
+                    if ent.get("asset_id"):
+                        cited_markers[(pid, str(ent["asset_id"]))] = f"[{num}]"
+                    if ent.get("key"):
+                        cited_markers[(pid, str(ent["key"]))] = f"[{num}]"
+
     # Check all accepted mappings appear on their mapped pages (as visual element or citation footer)
     for m in mapping.mappings:
         if not m.accepted:
@@ -180,10 +218,14 @@ def validate_page_design(
         p = page_by_id.get(m.page_id)
         if p is None:
             continue
+        marker = cited_markers.get((m.page_id, m.asset_id or "")) or cited_markers.get(
+            (m.page_id, m.request_id or "")
+        )
         represented = any(
             (m.asset_id and e.asset_id == m.asset_id)
             or (m.request_id and e.request_id == m.request_id)
             or (m.asset_id and m.asset_id in (e.text or ""))
+            or (marker and e.kind is ElementKind.footer and marker in (e.text or ""))
             for e in p.elements
         )
         if not represented:
