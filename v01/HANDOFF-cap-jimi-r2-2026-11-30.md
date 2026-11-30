@@ -1,0 +1,179 @@
+# 任务书：基米第 2 包——验收缺陷修复 + 6 个确认 bug + 规范引用（CSL）+ 两个新版式
+
+下达：宝特（lumine 2026-11-30「反重力基米干完了 续活」）｜日期：2026-11-30
+仓库：https://github.com/lumine-0721/ai-acadmic-ppt-sys
+**起点：`feature/cap-jimi-layout-charts` @ `ccecd60`**（第 1 包还没合进 pipeline，所以从它开）。**你的分支：`feature/cap-jimi-r2-cite-fixes`**。
+上一包验收：Linux 重跑 GOAL G1–G15 全部通过（781 passed / 8 skipped），G16–G18 等 lumine 在 Windows 上核。下面 R0 是验收中发现、必须修的问题，宝特已拍板口径。
+
+## 给执行者的要求（这就是任务要求本身，不用反问）
+
+按 R0 → R1 → R2 → R3 顺序**实施**，中途不用逐项确认，没有每日验收。做完在黑板写「待验收」。
+
+### 红线（和第 1 包相同）
+- 不碰 `master` / `main`；不 force-push；不开 PR；不 rebase 已推送提交；不改仓库设置。只推 `feature/cap-jimi-r2-cite-fixes`；**不要自己合并**，也不要往 `feature/cap-jimi-layout-charts` 推东西。
+- **零合同变更**：`contracts.py`、`v01/contracts/`、`v01/fixtures/`、`v01/benchmark/` 一字节不动。需要改合同就停下，黑板写「卡住」。
+- 不编数据、不编来源、不编引文。密钥只从 env 读。
+- 每次推送前：清空 `PPTV01_*`、`A8_API_KEY`、`KEENABLE_API_KEY`、`FIRECRAWL_API_KEY` 跑全量 pytest，真实退出码 0 才推。测试零网络。
+- 照抄优先，每条新规则写清出自哪个上游文件（记进 `v01/third_party/SOURCES.md`）。
+
+### 文件所有权（和第 1 包相同）
+- **你的**：`f_layout/**`、`theme/**`、`g_build/**`、`g_pptx/**`、`renderers/**`、`h_qa/**`、`d_retrieve/**`、`e_mapping/**`、`grading/**`、`v01/third_party/**`、`v01/docs/cap-jimi*.md`；新测试 `tests/test_cap_jimi_r2_*.py`、`tests/replay/cap_jimi/`、`tests/data/cap_jimi/`；你区域的旧测试可改，逐条写理由。
+- **Codex 的，只能 import**：`bivia_judge.py`、`runner.py`、`cli.py`、`doctor.py`、`a_plan/**`、`b_slide_plan/**`、`c_asset_requirements/**`、`retrieval/**`、`paper/**`、`exporters/**`、`README.md`、`NOTICE.md`、`pyproject.toml`。
+- **谁都不动**：`contracts.py`、`llm.py`、`textcheck.py`、`numerals.py`、`user_requests.py`、`tests/conftest.py`（第 1 包的两处特批已用完，本包不许再改）、`tests/fakes.py`、`tests/fake_com.py`。
+- 新依赖不能加进 `pyproject.toml`（那是 Codex 区域）：只许可选 import，没装时如实降级并记录；要加的依赖写进 `v01/docs/cap-jimi-r2.md` 的「待并入」节，合并时由验收人并入。
+
+### 黑板
+开工先拉 `feature/v01-pipeline` 看 `v01/BLACKBOARD.md`，把「基米｜第 2 包」那行改成「进行中」并推到 pipeline（只许改这一行）。卡住改「卡住」写原因；做完改「待验收」并写分支 head sha。
+
+## R0：第 1 包验收缺陷（宝特已拍板，照做）
+
+1. **版式多样性口径回到原任务书**（`grading/gates.py` 约 582–616 行，ccecd60）：
+   - 现状：有 `slide_plan.json` 且版式种类 ≥2 但少于 `min(5, n)`（受可实现上限约束）时只给 warning。正式跑次总有 `slide_plan.json`，所以实际上从不 fail。
+   - **拍板**：种类不足 `min(base_required, max_realizable)` **一律 fail**；只有「相邻两页同版式」保持 warning-only（第 1 包任务书原文）。删掉「有 sp 且 ≥2 种就 warn」那一支。
+   - 测试：`tests/test_round4_layout_diversity.py` 的（b）用例补一份页数对齐的 `slide_plan.json`，在有 sp 时仍断言 fail；把（a）里过期的「Adjacent duplicate must fail」注释改对。新增测试 `test_r2_diversity_under_target_fails_even_with_slide_plan` 和 `test_r2_adjacent_duplicate_is_warning_only`（放 `tests/test_cap_jimi_r2_fixes.py`）。
+2. **breathing 豁免收口**（`h_qa/occupancy.py` `infer_page_role`，约 73–88 行）：
+   - **拍板 ①**：目录里有 `min_items>=1` 的视觉槽（image / chart / table）、但页面上没有对应真实视觉元素的页（典型：缺图的 `full_visual`）**不豁免**，按普通内容页走原检查。不新增阈值。
+   - **拍板 ②**（选 B）：`statement` 带 support 要点时维持现在「只看 max」的口径（不超过该版式 max_chars / max_items 就豁免），**用测试锁住**，以免以后被当漏洞改掉。`cover` 带 bullet 不豁免保持不变。
+   - 新增测试 `test_r2_full_visual_without_visual_not_exempt`、`test_r2_statement_with_support_bullets_exempt_within_max`；同时把文件头那句过期注释「never exempt bullet-bearing content by layout_id」改成和现行口径一致。
+3. **恢复 `tests/test_r6_1_theme_tokens.py` 的断言强度**：
+   - 第 1 包把 `test_r6_1_smoke5_theme_token_snapshot_identical_rendering` 从逐元素断言（`color_hex` / `fill_hex` / `line_hex` / `font` / `font_size_pt` / 坐标 / DeckOps 全等）弱化成只查 theme_id、layout_id 和标题字体。
+   - **拍板**：拆成两段。① token 应用（不依赖旧几何）：每个有色元素的 `color_hex` / `fill_hex` / `line_hex` 必须属于该主题 `ThemeTokens` 的色板，`font` / `font_size_pt` 必须来自主题或容量公式——**必须恢复**。② 几何 / DeckOps 快照：用现在的 `compile_layout` 重录 fixture 后恢复全等比较（fixture 放 `tests/data/cap_jimi/`，**不许动 `v01/fixtures/`**）；确实恢复不了的，回执里逐条写明删了哪条断言、为什么。
+   - `test_r7_3_theme_snapshot_parity` 同样收紧：至少锁文字色、强调色和标题字号。文档串改到和真实断言一致。
+4. **饼/环图只在总和约等于 100% 时选**（`g_build/chart_rules.py` 约 140 行）：
+   - 现状第三项 `share_hint and total > 0 and len(cats) <= 5`：标题里有「占比」时，即使数值是绝对量（如销量 120/95/88）也会画成饼图，违背 Draco 规则和原任务书「占比且总和≈100% 且 ≤6 类」。
+   - **拍板**：删掉第三项。只有总和在 100±1（或比例总和在 1±0.01）且 ≤6 类时才选 pie / doughnut；标题提示只能用来在两者之间选，不能单独触发饼图。
+   - 新增测试 `test_r2_pie_requires_sum_near_100`：「标题含占比、数值 120/95/88」→ 不是 pie / doughnut；「40/28/18/14」→ pie 或 doughnut；「33/33/33」（总和 99）→ pie 或 doughnut；「50/30/15」（总和 95）→ 不是 pie。
+5. **第 1 包回执和 SOURCES 对不上**：回执里列了 `zarazhangrui/frontend-slides`（MIT），`SOURCES.md` 里没有。要么补进 `SOURCES.md`（带 commit、协议、搬了什么），要么在新回执里说明那条是误写。
+
+## R1：6 个已复核的 bug（都在你的区域，已在 ccecd60 上验证过红/绿）
+
+每条都要先写测试看它红，再修到绿；测试统一放 `tests/test_cap_jimi_r2_patches.py`，函数名照下面写。
+
+1. **空内容页的 occupancy 被判合格**（`h_qa/occupancy.py`，`void_fail = bool(merged and max_void_in >= VOID_MAX_IN)`，ccecd60 约 559 行）：内容带完全空时 `merged == []`，`bool(merged and …)` 把最严重的欠填判成通过。改成 `void_fail = max_void_in >= VOID_MAX_IN`（`_max_void` 在空时已返回整段内容带高度）。测试 `test_r2_occupancy_empty_content_page_is_flagged`：只有标题、内容带全空的 content 页 → `exempt is False`、`max_void_in >= VOID_MAX_IN`、`passed is False`。
+2. **G 阶段图示节点放不下时静默丢节点**（`g_pptx/stage.py` 旧图示路径，节点循环里 `if nx + box_w > el.x_in + el.w_in: break`）：改成抛 `DeckGenerationError`，信息写明节点数和槽位尺寸、「do not silently drop nodes」。测试 `test_r2_stage_g_diagram_overflow_raises`。
+3. **E 阶段映射接受捏造的 `request_id`**（`e_mapping/validate.py` `validate_mapping`）：`mappings` 和 `unused_assets` 里的 `request_id` 必须存在于 `user_input_requests` 或可用资产池；`asset_id` 有效但 `request_id` 属于别的资产也要拒。新增 `_request_id_errors()` 在 `_ref_key` 之前调用。测试 `test_r2_mapping_with_fabricated_request_id_rejected`：映射里写 `U999`（不存在）→ 问题列表含 `request_id` 和 `U999`，并抛 `MappingRuleError`。
+4. **主题图表配色把背景色塞进系列**（`theme/tokens.py`，调用 `_complete_graph_colors(seeds, data.get("background"), count=10)`，约 294 行）：补色种子改用 `data["primary"]`。测试 `test_r2_theme_graph_series_excludes_background`：全部主题的 `graph_colors` 都不含 `background`、都含 `primary`、每色对背景对比度 > 1.2。
+5. **门禁在 `deck_ops.json` 损坏时静默改用 page_design 或白名单**（`grading/gates.py` `_load_declared_structural_names` 两处 `except Exception: pass`）：改为抛专门的 `DeclaredStructuralLoadError`，`no_fabricated_visuals` 门禁据此判 fail，detail 含 `deck_ops.json invalid/unreadable`。测试 `test_r2_corrupt_deck_ops_fails_no_fabricated` 和 `test_r2_corrupt_deck_ops_without_page_design_no_fallback_whitelist`。和 R0-1 改的是同一文件，注意别互相覆盖。
+6. **COM 测量吞掉 BoundHeight 失败**（`renderers/powerpoint_com/measure.py` `measure_presentation`，形状循环里 `except Exception: continue`）：BoundHeight / BoundWidth / HasTextFrame 读取失败改为抛 `RenderExecutionError("failed to measure shape …")`；字体 / AutoSize 读取失败仍软失败并留下测量记录（`font_name == ""`）。测试 `test_r2_measure_raises_when_boundheight_fails` 和 `test_r2_measure_still_records_shape_when_font_lookup_fails`（用你自己测试文件里的假 COM 对象，不改 `fake_com.py`）。
+
+不在本包：`textcheck.py` / `numerals.py` 的 3 个已知问题（谁都不动，等 lumine 破例）；`bivia_judge.py` 直调 deep 记账（Codex 区域）。
+
+## R2：规范引用（CSL）——学术 PPT 的核心缺口
+
+**调研结论（照抄 → 复用 → 融合 → 超越）：**
+
+| 上游 | 协议（2026-11-30 核过 LICENSE） | 用法 |
+|---|---|---|
+| brechtm/citeproc-py | BSD-2-Clause | **复用**：CSL 处理器，CSL-JSON + .csl 样式 → 正文标记和参考文献条目。可选 import，没装时降级（见下）。 |
+| citation-style-language/styles | CC BY-SA 3.0（样式文件） | **照抄**：只 vendor 两份样式 `apa.csl`、`china-national-standard-gb-t-7714-2015-numeric.csl` 到 `v01/third_party/csl/`，文件原样不改，`SOURCES.md` 写来源、commit、协议和署名（CC BY-SA 要求署名、相同方式共享，只约束这两个文件本身）。**宝特建议默认，lumine 可否决。** |
+| Crossref / OpenAlex 元数据 | CC0 | **复用**：D 阶段已有的 reference 资产（DOI、标题、作者、年份、期刊）直接转成 CSL-JSON；不另联网补字段，缺字段就留空，不编。 |
+| pybtex | MIT | 只作对照参考（BibTeX 样式名单），不引入。 |
+| citeproc-js | CPAL / AGPL 双许可 | **排除**，不抄。 |
+
+**超越点**：引文编号和条目只来自本次运行真的拿到的来源（研究笔记 + D 阶段资产），沿用我们的证据和引用门槛，任何页面的 `[n]` 都能追到 `source_refs` 或 `asset_id`。
+
+**要做的：**
+1. `d_retrieve/`：reference 资产落盘时额外写 `assets/A###.csl.json`（CSL-JSON，只用已拿到的字段；`AssetRecord` 不改）。研究笔记（网页、百科）在 F 阶段按 CSL `webpage` 类型临时构造（URL、标题、站名、访问日期），不落合同。
+2. `f_layout/`：新增 `citations.py`：按 deck 首次出现顺序编号；页底引文改为 `[n]` + 短形式（默认 GB/T 7714 数字制；`PPTV01_CITATION_STYLE=gbt7714|apa` 可切换，在你的模块里读）。现有「引文底部锚定」（R8-L）和证据 / 引用门槛不放松。
+3. `g_build/compile_ops.py`：每页讲者备注末尾追加该页引用的完整参考文献条目；**最后一页（summary 或最后一页 content）的讲者备注追加全 deck 参考文献表**。不新增页面（加页要动 B，不在本包）。
+4. 降级：citeproc-py 没装时，`[n]` 编号照样有，条目用「作者. 标题. 来源, 年. DOI/URL」的最小格式，并在新产物 `<run_dir>/citations.json`（非合同）里记 `formatter: "fallback_minimal"`，不冒充 CSL；装了就记 `formatter: "citeproc-py"` 和样式名。
+5. 测试零网络：用 `tests/data/cap_jimi/` 里的 CSL-JSON 样本；装了 citeproc-py 和没装两条路径都测（没装用 monkeypatch 让 import 失败）。测试放 `tests/test_cap_jimi_r2_citations.py`。
+
+## R3：两个新版式（第 9 轮砍掉的那一半里最常用的两个）
+
+照第 1 包 J1 的同一套做法（容量由公式算、不许手填、LS 硬校验、规则兜底 8 步表补上对应步骤）：
+1. `four_card`（group_count=4）：照 pptx-from-layouts（MIT）`rules/columns.md` 的 `column_4` 和 presenton（Apache-2.0）四卡模板的槽位容量。
+2. `timeline`（有序 3–5 步）：照 ppt-master（MIT）`presentation_core` 名单里的 `process_timeline` 和 pptx-from-layouts `visual-types.md` 的「有序步骤」判定。`PointGroup` 没有「有序」字段，**不许改合同**：只有当 B 的 groups 标题明显是步骤序列（如「第一步 / 阶段一 / 1.」开头，规则写清楚并测试）时才可选 timeline；LS 由模型选时也要过同一条硬校验。
+3. 目录总数从 8 变 10；第 1 包里「目录正好 8 个」的测试改成 10，理由写进回执。
+4. `SOURCES.md` 补条目。
+
+## 验收（里程碑一次；凭证由验证者写，你的 RECEIPT 只是声明）
+
+**一句话：R0 四条拍板和 R1 六个 bug 都有测试锁住，引用编号和参考文献进了讲者备注，目录 10 个版式，Linux / Windows clean-env 全量 pytest exit 0。**
+
+回执写进 `v01/RECEIPT-cap-jimi-r2-<日期>.md`（只是声明）：每个提交完整 sha、`git diff --stat ccecd60..HEAD` 末行、两平台全量 pytest 原始结尾 + 退出码、R0-3 删掉的每条断言及理由、新增 / 改动的测试名、Demo C 的产物路径。提交前缀 `cap-jimi-r2-R0:` … `cap-jimi-r2-R3:`，作者写基米。
+
+## GOAL（验收检查，编号）
+
+- 凭证由验证者（宝特 / 小弟脚本）在全新克隆、空环境下重跑后写进 `receipts/<分支>/<检查号>.md`；你的 `RECEIPT-*.md` 只当声明。
+- 验证者读 `feature/v01-pipeline` 上这份任务书的 GOAL；你的分支改了本节直接不通过。
+- `[linux]` 机械执行；`[windows]` / `[demo]` 记 `UNVERIFIED-needs-windows`，绝不记 PASS。`$BASE` = `ccecd60`（验证者用 `--base ccecd60`），`$HEAD` = 被验提交，`$PY` = 装好 v01 的 Python；命令在仓库根目录跑。
+- 预期写法：`exit=0`｜`empty`｜`contains:<文字>`｜`int<=N` / `int>=N` / `int==N`。`@pytest` = 清环境全量 pytest 硬门槛。
+
+- **G1** [linux] 清环境全量 pytest 通过
+  - 命令：`@pytest`
+  - 预期：`exit=0`
+- **G2** [linux] 断网全量 pytest 通过（零网络）
+  - 命令：`cd v01 && unshare -rn $PY -m pytest -q -o addopts= -p no:cacheprovider`
+  - 预期：`exit=0`
+- **G3** [linux] 合同零交集
+  - 命令：`git diff --name-only $BASE $HEAD -- v01/contracts v01/fixtures v01/benchmark v01/src/pptv01/contracts.py`
+  - 预期：`empty`
+- **G4** [linux] 不越界（Codex 区域、谁都不动区域，含 conftest）
+  - 命令：`git diff --name-only $BASE $HEAD | grep -E '^v01/(src/pptv01/(bivia_judge|runner|cli|doctor|contracts|llm|textcheck|numerals|user_requests)\.py|src/pptv01/(a_plan|b_slide_plan|c_asset_requirements|retrieval|paper|exporters)/|README\.md|NOTICE\.md|pyproject\.toml|tests/(conftest|fakes|fake_com)\.py)' || true`
+  - 预期：`empty`
+- **G5** [linux] R0-1 多样性：种类不足在有 slide_plan 时也 fail；相邻重复只警告
+  - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_fixes.py -k "test_r2_diversity_under_target_fails_even_with_slide_plan or test_r2_adjacent_duplicate_is_warning_only"`
+  - 预期：`contains:2 passed`
+- **G6** [linux] R0-1：旧测试（b）带上了 slide_plan
+  - 命令：`grep -c 'slide_plan.json' v01/tests/test_round4_layout_diversity.py`
+  - 预期：`int>=1`
+- **G7** [linux] R0-2 breathing 豁免：缺图 full_visual 不豁免、statement 带 support 在 max 内豁免
+  - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_fixes.py -k "test_r2_full_visual_without_visual_not_exempt or test_r2_statement_with_support_bullets_exempt_within_max"`
+  - 预期：`contains:2 passed`
+- **G8** [linux] R0-3 r6_1 恢复 token 断言（颜色 / 填充 / 线色 / 字号）
+  - 命令：`grep -cE 'assert .*(color_hex|fill_hex|line_hex|font_size_pt)' v01/tests/test_r6_1_theme_tokens.py`
+  - 预期：`int>=4`
+- **G9** [linux] R0-3 r7_3 快照收紧（不只查背景）
+  - 命令：`grep -cE 'assert .*(color_hex|font_size_pt)' v01/tests/test_r7_3_theme_library.py`
+  - 预期：`int>=2`
+- **G10** [linux] R0-4 饼图只在总和≈100% 时选
+  - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_fixes.py -k test_r2_pie_requires_sum_near_100`
+  - 预期：`contains:1 passed`
+- **G11** [linux] R0-4：「有占比提示就画饼」那一项删掉了
+  - 命令：`grep -nE 'share_hint and total > 0 and len\(cats\) <= 5' v01/src/pptv01/g_build/chart_rules.py || true`
+  - 预期：`empty`
+- **G12** [linux] R1 六个 bug 的测试全在且全绿（8 个测试函数）
+  - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_patches.py -k "test_r2_occupancy_empty_content_page_is_flagged or test_r2_stage_g_diagram_overflow_raises or test_r2_mapping_with_fabricated_request_id_rejected or test_r2_theme_graph_series_excludes_background or test_r2_corrupt_deck_ops_fails_no_fabricated or test_r2_corrupt_deck_ops_without_page_design_no_fallback_whitelist or test_r2_measure_raises_when_boundheight_fails or test_r2_measure_still_records_shape_when_font_lookup_fails"`
+  - 预期：`contains:8 passed`
+- **G13** [linux] R1-1 源码里不再有 `bool(merged and …)` 的空页放过
+  - 命令：`grep -n 'bool(merged and max_void_in' v01/src/pptv01/h_qa/occupancy.py || true`
+  - 预期：`empty`
+- **G14** [linux] R1-2 图示循环里不再静默 break
+  - 命令：`grep -nA1 'if nx + box_w > el.x_in + el.w_in' v01/src/pptv01/g_pptx/stage.py | grep -c 'break' || true`
+  - 预期：`int==0`
+- **G15** [linux] R2 两份 CSL 样式已 vendor，来源清单写了 CC BY-SA
+  - 命令：`ls v01/third_party/csl/apa.csl v01/third_party/csl/china-national-standard-gb-t-7714-2015-numeric.csl && grep -c 'CC BY-SA 3.0' v01/third_party/SOURCES.md`
+  - 预期：`int>=1`
+- **G16** [linux] R2 引用测试在且全绿（有 / 没有 citeproc-py 两条路径）
+  - 命令：`cd v01 && $PY -m pytest -q -o addopts= -p no:cacheprovider tests/test_cap_jimi_r2_citations.py`
+  - 预期：`exit=0`
+- **G17** [linux] R2 降级路径如实标 `fallback_minimal`
+  - 命令：`grep -c 'fallback_minimal' v01/src/pptv01/f_layout/citations.py`
+  - 预期：`int>=1`
+- **G18** [linux] R3 两个新版式文件都在
+  - 命令：`ls v01/src/pptv01/f_layout/catalog/four_card.json v01/src/pptv01/f_layout/catalog/timeline.json | wc -l`
+  - 预期：`int==2`
+- **G19** [linux] R3：目录正好 10 个
+  - 命令：`ls v01/src/pptv01/f_layout/catalog/*.json | wc -l`
+  - 预期：`int==10`
+- **G20** [linux] 没有自写 LS/TH 答案文件
+  - 命令：`git diff --name-only --diff-filter=AM $BASE $HEAD | grep -E '(LS|TH)_response_' || true`
+  - 预期：`empty`
+- **G21** [linux] `layouts.py` 仍不超过 800 行
+  - 命令：`wc -l < v01/src/pptv01/f_layout/layouts.py`
+  - 预期：`int<=800`
+- **G22** [windows] Windows 清环境全量 pytest exit 0
+  - 命令：`(lumine 机器) .\.venv\Scripts\python.exe -m pytest -o addopts="" -q`
+  - 预期：`exit=0`
+- **G23** [demo] Demo C：重跑 smoke T02 或 T26（agent 答案 + `PPTV01_LAYOUT_SELECT=rule`），讲者备注里有 `[n]` 编号和完整参考文献，最后一页备注有全 deck 参考文献表；附 `citations.json`
+  - 命令：`(lumine 机器) 见验收一句话`
+  - 预期：`contains:citations.json`
+
+### 范围之外
+- 合并任何分支；`textcheck.py` / `numerals.py`；Codex 包；新增「参考文献页」（要动 B）；图标库；`.potx` 母版；密封留出集。
+
+### 停止规则
+- G1–G21 全部 PASS、G22–G23 由 lumine 在 Windows 上确认 → 本包完成。
+- 任一 `[linux]` FAIL → 退回，只修失败的那条。
+- 同一条连续两轮 FAIL，或第 6 轮还没完 → 停下，找 lumine。
