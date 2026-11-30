@@ -299,7 +299,8 @@ def _add_chart_op(slide: Any, op: DeckOp) -> tuple[Any, str]:
         except Exception:
             ws.Cells.Clear()
         active_series = series[:1] if chart_type_key in ("pie", "doughnut") else series
-        ws.Cells(1, 1).Value = "X" if chart_type_key == "scatter" else "Category"
+        # Leave A1 blank for category charts so Excel treats column A as X-axis labels (even when labels are years like "2000")
+        ws.Cells(1, 1).Value = "X" if chart_type_key == "scatter" else None
         for s_idx, s in enumerate(active_series, start=2):
             ws.Cells(1, s_idx).Value = str(s.get("name") or f"Series {s_idx - 1}")
         x_vals_explicit = active_series[0].get("x_values") if (chart_type_key == "scatter" and active_series) else None
@@ -311,7 +312,12 @@ def _add_chart_op(slide: Any, op: DeckOp) -> tuple[Any, str]:
                 except (TypeError, ValueError):
                     ws.Cells(r_idx, 1).Value = float(r_idx - 1)
             else:
-                ws.Cells(r_idx, 1).Value = str(cat)
+                cell_a = ws.Cells(r_idx, 1)
+                try:
+                    cell_a.NumberFormat = "@"
+                except Exception:
+                    pass
+                cell_a.Value = str(cat)
             for s_idx, s in enumerate(active_series, start=2):
                 vals = s.get("values", [])
                 val = vals[r_idx - 2] if (r_idx - 2) < len(vals) else None
