@@ -81,3 +81,67 @@
 
 
 > 补丁 2026-11-30：`tests/conftest.py` 已特批基米改两处（以基米分支合并后为准）（`_clean_env` 设 `PPTV01_LAYOUT_SELECT=rule`；`GOOD_TH` 带 `runner_up`）。你仍不许动 conftest；新的流水线测试要走完整 LS 就自己 `monkeypatch.delenv("PPTV01_LAYOUT_SELECT")`。
+
+## GOAL（验收检查，编号）
+
+（2026-11-30 补，lumine 同意的验收方法。）
+
+- **凭证由验证者写**：每条检查由验证者（宝特 / 小弟脚本 `xiaodi-accept.sh`）在全新克隆上重跑，结果写成 `receipts/<分支>/<检查号>.md`（命令、输出末尾、退出码、提交号、美东时间）。
+- **你写的 `RECEIPT-cap-codex-*.md` 只是声明**，验证者只拿它来对照核查，不当证据。你照样要写，但通不通过只看重跑结果。
+- 检查的取法：验证者从 `feature/v01-pipeline` 上的这份任务书读 GOAL，**不读你分支上的副本**；你的分支若改了本节，直接判不通过。
+- 格式（脚本机读，别改格式）：`[linux]` 由脚本在 Linux 上机械执行；`[windows]` / `[demo]` 只能在 lumine 的 Windows 机器上核，记 `UNVERIFIED-needs-windows`，**绝不记 PASS**。`$BASE` = 与 pipeline 的 merge-base，`$HEAD` = 被验提交，`$PY` = 装好 v01 的 Python；命令在仓库根目录执行，环境里没有任何密钥和 `PPTV01_*`。
+- 预期写法：`exit=0`｜`empty`（输出为空且退出码 0）｜`contains:<文字>`｜`int<=N` / `int>=N` / `int==N`（输出里最后一个整数）。`@pytest` 指脚本的清环境全量 pytest 硬门槛。
+
+- **G1** [linux] 清环境全量 pytest 通过
+  - 命令：`@pytest`
+  - 预期：`exit=0`
+- **G2** [linux] 断网也能跑完全量 pytest（论文抓取只走回放）
+  - 命令：`cd v01 && unshare -rn $PY -m pytest -q -o addopts= -p no:cacheprovider`
+  - 预期：`exit=0`
+- **G3** [linux] 合同零交集
+  - 命令：`git diff --name-only $BASE $HEAD -- v01/contracts v01/fixtures v01/benchmark v01/src/pptv01/contracts.py`
+  - 预期：`empty`
+- **G4** [linux] 不越界：没碰基米区域和「谁都不动」区域（含 conftest）
+  - 命令：`git diff --name-only $BASE $HEAD | grep -E '^v01/(src/pptv01/(f_layout|theme|g_build|g_pptx|renderers|h_qa|d_retrieve|e_mapping|grading)/|src/pptv01/(contracts|llm|textcheck|numerals|user_requests)\.py|tests/(conftest|fakes|fake_com)\.py)' || true`
+  - 预期：`empty`
+- **G5** [linux] K0①：run_report 不再用 `threshold` 显示旧阈值
+  - 命令：`grep -n '"threshold": bivia.threshold' v01/src/pptv01/runner.py || true`
+  - 预期：`empty`
+- **G6** [linux] K0①：改名后的字段在
+  - 命令：`grep -c 'legacy_direct_threshold' v01/src/pptv01/runner.py`
+  - 预期：`int>=1`
+- **G7** [linux] K0②③：额度口径和 reask 计数的新字段都在
+  - 命令：`grep -rlE 'deep_http_attempts|reask_outcomes' v01/src/pptv01/bivia_judge.py v01/src/pptv01/c_asset_requirements/stage.py | wc -l`
+  - 预期：`int==2`
+- **G8** [linux] K0 有自己的测试文件
+  - 命令：`ls v01/tests/test_cap_codex_*.py | wc -l`
+  - 预期：`int>=1`
+- **G9** [linux] `run` 有 `--paper`
+  - 命令：`cd v01 && PYTHONPATH=src $PY -m pptv01.cli run --help`
+  - 预期：`contains:--paper`
+- **G10** [linux] 有 `export` 子命令
+  - 命令：`cd v01 && PYTHONPATH=src $PY -m pptv01.cli export --help`
+  - 预期：`contains:--to`
+- **G11** [linux] 没用 AGPL/受限的 PDF 库
+  - 命令：`grep -rnE 'import fitz|from fitz|pymupdf|import marker|from marker' v01/src || true`
+  - 预期：`empty`
+- **G12** [linux] 论文回放数据在自己的目录里
+  - 命令：`ls v01/tests/replay/cap_codex | wc -l`
+  - 预期：`int>=1`
+- **G13** [linux] 新依赖只进 optional extra，不进必需依赖
+  - 命令：`$PY -c "import tomllib;d=tomllib.load(open('v01/pyproject.toml','rb'));print(' '.join(x for x in d['project']['dependencies'] if any(k in x.lower() for k in ('pypdf','pdfplumber','docling','grobid'))))"`
+  - 预期：`empty`
+- **G14** [windows] Windows 清环境全量 pytest exit 0（基线 763 passed / 1 skipped）
+  - 命令：`(lumine 机器) .\.venv\Scripts\python.exe -m pytest -o addopts="" -q`
+  - 预期：`exit=0`
+- **G15** [demo] 真实 arXiv 论文端到端跑出 deck，并导出 PDF / Markdown / 讲稿
+  - 命令：`(lumine 机器) 见验收第 2 条`
+  - 预期：`contains:exports/manifest.json`
+
+### 范围之外
+- 合并进 `feature/v01-pipeline`；本地 PDF 输入（要改合同，等 lumine）；论文图片抽取；引用格式化（CSL）；基米包的任何内容。
+
+### 停止规则
+- G1–G13 全部 PASS、G14–G15 由 lumine 在 Windows 上确认 → 本包完成。
+- 任一 `[linux]` 检查 FAIL → 退回，只修失败的那条。
+- 同一条连续两轮 FAIL，或第 6 轮还没完 → 停下，找 lumine。

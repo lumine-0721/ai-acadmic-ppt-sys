@@ -105,3 +105,76 @@
    - 没给就放行，但在 `theme_rationale` 或运行产物里如实记 `runner_up_missing=true`，**绝不编造补值**；
    - 旧的 `v01/smoke/agent-answers/*/io/TH_response_*.json` 不动；Demo A 回执列出哪几题缺 `runner_up`。
 3. 其余要求不变。拍板后你自己把黑板那行改回「进行中」。
+
+## GOAL（验收检查，编号）
+
+（2026-11-30 补，lumine 同意的验收方法；本包追溯适用。）
+
+- **凭证由验证者写**：每条检查由验证者（宝特 / 小弟脚本 `xiaodi-accept.sh`）在全新克隆上重跑，结果写成 `receipts/<分支>/<检查号>.md`（命令、输出末尾、退出码、提交号、美东时间）。
+- **执行者的 `RECEIPT-*.md` 只是声明**，验证者只拿它来对照核查，不当证据。
+- 检查的取法：验证者从 `feature/v01-pipeline` 上的这份任务书读 GOAL，**不读执行者分支上的副本**；执行者分支若改了本节，直接判不通过。
+- 格式（脚本机读，别改格式）：`[linux]` 由脚本在 Linux 上机械执行；`[windows]` / `[demo]` 只能在 lumine 的 Windows 机器上核，脚本记 `UNVERIFIED-needs-windows`，**绝不记 PASS**。命令里 `$BASE` = 与 pipeline 的 merge-base，`$HEAD` = 被验提交，`$PY` = 装好 v01 的 Python；命令在仓库根目录执行，环境里没有任何密钥和 `PPTV01_*`。
+- 预期写法：`exit=0`（退出码 0）｜`empty`（输出为空且退出码 0）｜`contains:<文字>`｜`int<=N` / `int>=N` / `int==N`（输出里最后一个整数）。`@pytest` 指脚本的清环境全量 pytest 硬门槛。
+
+- **G1** [linux] 清环境全量 pytest 通过
+  - 命令：`@pytest`
+  - 预期：`exit=0`
+- **G2** [linux] 断网也能跑完全量 pytest（测试只用回放，零网络）
+  - 命令：`cd v01 && unshare -rn $PY -m pytest -q -o addopts= -p no:cacheprovider`
+  - 预期：`exit=0`
+- **G3** [linux] 合同零交集
+  - 命令：`git diff --name-only $BASE $HEAD -- v01/contracts v01/fixtures v01/benchmark v01/src/pptv01/contracts.py`
+  - 预期：`empty`
+- **G4** [linux] 不越界：没碰 Codex 区域和「谁都不动」区域（conftest 单列 G5）
+  - 命令：`git diff --name-only $BASE $HEAD | grep -E '^v01/(src/pptv01/(bivia_judge|runner|cli|doctor|contracts|llm|textcheck|numerals|user_requests)\.py|src/pptv01/(a_plan|b_slide_plan|c_asset_requirements|retrieval|paper|exporters)/|README\.md|NOTICE\.md|pyproject\.toml|tests/(fakes|fake_com)\.py)' || true`
+  - 预期：`empty`
+- **G5** [linux] conftest 只有特批的两处改动（`PPTV01_LAYOUT_SELECT=rule` 和 `GOOD_TH.runner_up`）
+  - 命令：`git diff -U0 $BASE $HEAD -- v01/tests/conftest.py | grep -E '^[+-][^+-]' | grep -vE 'monkeypatch\.setenv\("PPTV01_LAYOUT_SELECT", "rule"\)|"runner_up": "' | wc -l`
+  - 预期：`int==0`
+- **G6** [linux] 特批的两处确实都在
+  - 命令：`git diff -U0 $BASE $HEAD -- v01/tests/conftest.py | grep -cE '^\+.*(PPTV01_LAYOUT_SELECT|"runner_up")'`
+  - 预期：`int==2`
+- **G7** [linux] `layouts.py` 不超过 800 行
+  - 命令：`wc -l < v01/src/pptv01/f_layout/layouts.py`
+  - 预期：`int<=800`
+- **G8** [linux] 被删的打分函数和常量在源码里不再出现
+  - 命令：`grep -rnE '_score_layouts_for_page|_column_cluster_underflows|MIN_HORIZONTAL_CLUSTER_FILL_RATIO' v01/src || true`
+  - 预期：`empty`
+- **G9** [linux] 有 AST 测试守着「不按阈值或比例选版式」
+  - 命令：`grep -lE '^import ast|^from ast ' v01/tests/test_cap_jimi_j1c_compiler.py`
+  - 预期：`contains:test_cap_jimi_j1c_compiler.py`
+- **G10** [linux] 版式目录正好 8 个
+  - 命令：`ls v01/src/pptv01/f_layout/catalog/*.json | wc -l`
+  - 预期：`int==8`
+- **G11** [linux] 执行者没有自己写 LS/TH 答案文件
+  - 命令：`git diff --name-only --diff-filter=AM $BASE $HEAD | grep -E '(LS|TH)_response_' || true`
+  - 预期：`empty`
+- **G12** [linux] 主题索引里没有 `keywords` 字段了
+  - 命令：`grep -c '"keywords"' v01/src/pptv01/theme/library/selection-index.json || true`
+  - 预期：`int==0`
+- **G13** [linux] 来源清单在，且不含 GPL 系
+  - 命令：`test -f v01/third_party/SOURCES.md || echo MISSING; grep -iE 'agpl|[^a-z]gpl' v01/third_party/SOURCES.md || true`
+  - 预期：`empty`
+- **G14** [linux] 图表类型不再写死成柱状
+  - 命令：`grep -n '"chart_type": "column"' v01/src/pptv01/g_build/compile_ops.py || true`
+  - 预期：`empty`
+- **G15** [linux] 两个数据源客户端都在
+  - 命令：`grep -cE '^class (OwidClient|WorldBankClient)\b' v01/src/pptv01/d_retrieve/datasets.py`
+  - 预期：`int==2`
+- **G16** [windows] Windows 清环境全量 pytest exit 0（基线 763 passed / 1 skipped）
+  - 命令：`(lumine 机器) .\.venv\Scripts\python.exe -m pytest -o addopts="" -q`
+  - 预期：`exit=0`
+- **G17** [demo] Demo A：smoke 四题重跑，分组页落到 `two_column` / `three_card`，四题合计至少 4 种结构，列出缺 `runner_up` 的题
+  - 命令：`(lumine 机器) 见 J 验收第 2 条`
+  - 预期：`contains:layout_selection.json`
+- **G18** [demo] Demo B：至少一张 OWID 或 World Bank 真实数据图表，不是柱状，出处和许可完整
+  - 命令：`(lumine 机器) 见 J 验收第 3 条`
+  - 预期：`contains:CC BY 4.0`
+
+### 范围之外
+- 合并进 `feature/v01-pipeline`（由 lumine 或受托验收人做）；Codex 包的任何内容；`four_card` / `timeline` / `.potx` 母版；密封留出集。
+
+### 停止规则
+- G1–G15 全部 PASS、G16–G18 由 lumine 在 Windows 上确认 → 本包完成。
+- 任一 `[linux]` 检查 FAIL → 退回执行者，只修失败的那条。
+- 同一条检查连续两轮 FAIL，或做到第 6 轮还没完 → 停下，找 lumine。
