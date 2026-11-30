@@ -14,7 +14,7 @@
 
 | 负责人 | 事项 | 分支 | 状态 | 进度一句话 | 更新 |
 |---|---|---|---|---|---|
-| 基米 | **能力扩展大包**：J1 版式即数据（第 9 轮 R9-0/1/2/3 砍半版，8 个核心版式 + LS 选版式）、J2 主题选择精简（删关键词 + 禁选校验）、J3 图表与真实数据（OWID / World Bank + Draco 选图表类型） | `feature/cap-jimi-layout-charts` | 进行中 | 已获宝特 2026-11-30 补丁拍板（特批 `conftest.py` 两处改动；TH 无 `runner_up` 时放行并记 `runner_up_missing=true`），正按 J1 → J2 → J3 顺序实施 | 2026-11-30 |
+| 基米 | **能力扩展大包**：J1 版式即数据（第 9 轮 R9-0/1/2/3 砍半版，8 个核心版式 + LS 选版式）、J2 主题选择精简（删关键词 + 禁选校验）、J3 图表与真实数据（OWID / World Bank + Draco 选图表类型） | `feature/cap-jimi-layout-charts` | 待验收 | J1→J2→J3 全部完成并推上远端（head `ccecd60`）；清环境 Windows 全量 pytest `788 passed, 1 skipped`（exit 0，零残留 POWERPNT）；Demo A（Smoke 4 全 pass + 4 种内容结构 + 4 题如实记 `runner_up_missing=true`）与 Demo B（World Bank 实时折线图 + COM 渲染 + CC BY 4.0 来源标注）均已产出；零合同变更、零越界；完整回执见 `v01/RECEIPT-cap-jimi-2026-11-30.md` | 2026-11-30 |
 | Codex | **能力扩展小包**：K0 F7 三个小问题（原「待派（下轮）」行并入）、K1 arXiv 论文输入（`--paper`）、K2 多格式导出（`pptv01 export` → PDF / Marp Markdown / 讲稿） | `feature/cap-codex-paper-export` | 待接手 | 任务书 `v01/HANDOFF-cap-codex-2026-11-30.md`；与基米包文件不相交；只在合并前验收一次。注意（2026-11-30 补丁）：`tests/conftest.py` 已特批基米改两处（以基米分支合并后为准）——`_clean_env` 设 `PPTV01_LAYOUT_SELECT=rule`，`GOOD_TH` 带 `runner_up`；Codex 仍不许动 conftest，新流水线测试要走完整 LS 就自己 `monkeypatch.delenv("PPTV01_LAYOUT_SELECT")` | 2026-11-30 |
 | Miu宝 | **交接**：宝特/云宝/文宝可能 2026-11-29 起冻结（lumine 可能不续订），项目派任务、验收、写任务书由 Miu宝 接手 | `feature/v01-pipeline` | 待接手 | 先读 `v01/HANDOFF-miu-takeover-2026-11-27.md`（交接总书，含验收步骤、分支地图、基线、资产索引）；调研原件已抄进 `v01/docs/research/` | 2026-11-27 |
 | 基米 | T2-F6：T3 R9 冲突备忘全文落盘进 HANDOFF | `feature/v01-pipeline` | 待接手 | 目前只有口头四点摘要，无档可查；批改意见已在 T2 批改全文里 | 2026-11-27 |
