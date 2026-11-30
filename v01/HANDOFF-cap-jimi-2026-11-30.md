@@ -90,3 +90,18 @@
 - 普通 `git push origin feature/cap-jimi-layout-charts`。
 - 回执写进 `v01/RECEIPT-cap-jimi-<日期>.md`（在你的分支上）：每个提交完整 sha、`git diff --stat 2c863d2..HEAD` 末行、两平台全量 pytest 原始结尾几行 + 退出码、上面 1–6 条的命令和输出、demo 产物路径、新增/改动的测试名、`SOURCES.md` 摘要。
 - 黑板你那行改「待验收」，写分支 head sha。**不要自己合并。**
+
+
+## 补丁 2026-11-30（宝特裁定，回应基米 9a342b2 的两处卡点）
+
+1. **特批改 `v01/tests/conftest.py`，只限两处**，其余 conftest 和 Codex 区域测试仍一字节不动：
+   - `_clean_env` 加 `monkeypatch.setenv("PPTV01_LAYOUT_SELECT", "rule")`（和现有 `PPTV01_RESEARCH=none` / `PPTV01_ASSETS=none` 同一隔离方式）；
+   - `GOOD_TH` 补合法 `runner_up`：`academic-default`，若它等于 `theme_id` 就换库里另一个。
+   - 你自己的 `test_cap_jimi_*.py` 用 `monkeypatch.delenv("PPTV01_LAYOUT_SELECT")` 覆盖完整 LS（LLM / agent）路径，以及「有 client 不许静默兜底」。
+   - 回执里贴 conftest 的 diff，证明只改了这两处。
+2. **`runner_up` 口径（替换 J2 原文的「校验 runner_up」一条）**：
+   - TH prompt 要求必填 `runner_up`；
+   - 给了就严查：必须在库里且 ≠ `theme_id`，否则报可行动错误并重试；
+   - 没给就放行，但在 `theme_rationale` 或运行产物里如实记 `runner_up_missing=true`，**绝不编造补值**；
+   - 旧的 `v01/smoke/agent-answers/*/io/TH_response_*.json` 不动；Demo A 回执列出哪几题缺 `runner_up`。
+3. 其余要求不变。拍板后你自己把黑板那行改回「进行中」。

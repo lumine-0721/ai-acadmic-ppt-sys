@@ -15,7 +15,7 @@
 | 负责人 | 事项 | 分支 | 状态 | 进度一句话 | 更新 |
 |---|---|---|---|---|---|
 | 基米 | **能力扩展大包**：J1 版式即数据（第 9 轮 R9-0/1/2/3 砍半版，8 个核心版式 + LS 选版式）、J2 主题选择精简（删关键词 + 禁选校验）、J3 图表与真实数据（OWID / World Bank + Draco 选图表类型） | `feature/cap-jimi-layout-charts` | 进行中 | 已获宝特 2026-11-30 补丁拍板（特批 `conftest.py` 两处改动；TH 无 `runner_up` 时放行并记 `runner_up_missing=true`），正按 J1 → J2 → J3 顺序实施 | 2026-11-30 |
-| Codex | **能力扩展小包**：K0 F7 三个小问题（原「待派（下轮）」行并入）、K1 arXiv 论文输入（`--paper`）、K2 多格式导出（`pptv01 export` → PDF / Marp Markdown / 讲稿） | `feature/cap-codex-paper-export` | 待接手 | 任务书 `v01/HANDOFF-cap-codex-2026-11-30.md`；与基米包文件不相交；只在合并前验收一次 | 2026-11-30 |
+| Codex | **能力扩展小包**：K0 F7 三个小问题（原「待派（下轮）」行并入）、K1 arXiv 论文输入（`--paper`）、K2 多格式导出（`pptv01 export` → PDF / Marp Markdown / 讲稿） | `feature/cap-codex-paper-export` | 待接手 | 任务书 `v01/HANDOFF-cap-codex-2026-11-30.md`；与基米包文件不相交；只在合并前验收一次。注意（2026-11-30 补丁）：`tests/conftest.py` 已特批基米改两处（以基米分支合并后为准）——`_clean_env` 设 `PPTV01_LAYOUT_SELECT=rule`，`GOOD_TH` 带 `runner_up`；Codex 仍不许动 conftest，新流水线测试要走完整 LS 就自己 `monkeypatch.delenv("PPTV01_LAYOUT_SELECT")` | 2026-11-30 |
 | Miu宝 | **交接**：宝特/云宝/文宝可能 2026-11-29 起冻结（lumine 可能不续订），项目派任务、验收、写任务书由 Miu宝 接手 | `feature/v01-pipeline` | 待接手 | 先读 `v01/HANDOFF-miu-takeover-2026-11-27.md`（交接总书，含验收步骤、分支地图、基线、资产索引）；调研原件已抄进 `v01/docs/research/` | 2026-11-27 |
 | 基米 | T2-F6：T3 R9 冲突备忘全文落盘进 HANDOFF | `feature/v01-pipeline` | 待接手 | 目前只有口头四点摘要，无档可查；批改意见已在 T2 批改全文里 | 2026-11-27 |
 
@@ -30,5 +30,6 @@
 - 定界后 fast 置信下降：eiffel_year_contradiction 原始形式 fast no p=0.9876 → veto；加引文定界和忽略指令后 fast no p=0.9797 < 0.985 → 升级 deep → 弃权 → uncertain（待补充）。方向偏安全，没有误通过。0.985 是在未定界形式上校准的，是否用定界形式重新校准留给下轮由 lumine 定。
 - 2026-11-29：**Bivia 默认开启这一轮（bc27a6f + 2c863d2）实际由基米完成**，两个提交的作者署名写的是 Codex，以此行为准。宝特已验收通过：Windows 全量两次均 763 passed / 1 skipped，exit 0；设了 A8_API_KEY 的那次真实 HTTP 请求 0。
 - 2026-11-30：lumine「要迅速扩展能力而不是每天验收」。改为**里程碑验收**：执行者自证（全量 pytest exit 0 + 端到端 demo + 回执 `v01/RECEIPT-cap-*.md`），只在合并前验收一次。本轮只开两包：基米大包 `feature/cap-jimi-layout-charts`、Codex 小包 `feature/cap-codex-paper-export`，文件所有权见路线图 §4。第 9 轮（原 Miu宝 待接手那行）并入基米包，F7 三个小问题并入 Codex 包，两行已擦。
+- 2026-11-30：**基米两处卡点的裁定（宝特，已由 lumine 转达基米）**。① 特批基米只改 `v01/tests/conftest.py` 两处：`_clean_env` 加 `monkeypatch.setenv("PPTV01_LAYOUT_SELECT", "rule")`；`GOOD_TH` 补合法 `runner_up`（`academic-default`，若等于 `theme_id` 则换库内另一个）。其余 conftest 和 Codex 区域测试一字节不动；基米自己的 `test_cap_jimi_*.py` 用 `delenv` 覆盖完整 LS 路径和「有 client 不许静默兜底」。② `runner_up`：prompt 要求必填；给了就严查（在库里且 ≠ `theme_id`，否则报错重试）；没给就放行，但如实记 `runner_up_missing=true`，绝不编造。旧 smoke `TH_response_*` 不动；Demo A 列出哪几题缺 `runner_up`。
 - 冻结中：`feature/v01-office-renderer`、`feature/miu-integration-aux`、`feature/v01-bivia-wiring`（基线，只读参照）。
 - 零合同变更是全队红线：contracts / schema / fixture / benchmark 不动。

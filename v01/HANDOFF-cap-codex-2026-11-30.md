@@ -78,3 +78,6 @@
 - 普通 `git push origin feature/cap-codex-paper-export`。
 - 回执写进 `v01/RECEIPT-cap-codex-<日期>.md`（在你的分支上）：每个提交完整 sha、`git diff --stat 2c863d2..HEAD` 末行、两平台全量 pytest 原始结尾几行 + 退出码、上面 1–5 条的命令和输出、demo 产物路径、新增/改动的测试名、新增 optional 依赖及其协议。
 - 黑板你那行改「待验收」，写分支 head sha。**不要自己合并。**
+
+
+> 补丁 2026-11-30：`tests/conftest.py` 已特批基米改两处（以基米分支合并后为准）（`_clean_env` 设 `PPTV01_LAYOUT_SELECT=rule`；`GOOD_TH` 带 `runner_up`）。你仍不许动 conftest；新的流水线测试要走完整 LS 就自己 `monkeypatch.delenv("PPTV01_LAYOUT_SELECT")`。
