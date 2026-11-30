@@ -163,3 +163,15 @@ def test_cli_stops_on_paper_failure_even_with_one_success(tmp_path, monkeypatch,
 def test_cli_rejects_local_pdf_before_model_config(capsys):
     assert cli.main(["run", "汇报论文", "--paper", "local.pdf"]) == 2
     assert "local PDF paths" in capsys.readouterr().err
+
+
+def test_methods_cannot_crowd_out_results_and_conclusion():
+    body = "1 Introduction\nMotivation.\n2 Methods\nDesign.\n"
+    body += "".join(f"2.{i} Method variant {i}\nDetail.\n" for i in range(1, 40))
+    body += "3 Results\n3.1 Translation\nMeasured outcome.\n4 Conclusion\nFinal evidence.\n"
+    chosen = parse.split_text(body)
+    assert len(chosen) == parse.MAX_SECTIONS
+    assert chosen[-2:] == [parse.Section("Results — Translation", "Measured outcome."),
+                           parse.Section("Conclusion", "Final evidence.")]
+    assert {"Introduction", "Methods"} <= {s.title for s in chosen}
+    assert max(len(s.text) for s in chosen) <= parse.EXCERPT_CHARS

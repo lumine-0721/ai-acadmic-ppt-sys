@@ -40,15 +40,40 @@ def excerpt(value: str) -> str:
     return value if len(value) <= EXCERPT_CHARS else value[:EXCERPT_CHARS - 1].rstrip() + "…"
 
 
+# The Atom abstract has its own note outside the body quota. Reserve real
+# evidence from the remaining buckets, then fill unused places in paper order.
+_BUCKETS = tuple(re.compile(pattern, re.I) for pattern in (
+    r"\b(introduction|motivation|background)\b",
+    r"\b(methods?|methodology|approach|architecture|training)\b",
+    r"\b(results?|findings)\b", r"\b(experiments?|experimental|evaluation)\b",
+    r"\b(conclusions?|concluding)\b", r"\b(limitations?|future work)\b",
+))
+
+
+def _select_sections(sections: list[Section]) -> list[Section]:
+    reserved: set[int] = set()
+    for pattern in _BUCKETS:
+        for i, section in enumerate(sections):
+            if pattern.search(section.title):
+                reserved.add(i)
+                break
+    for i in range(len(sections)):
+        if len(reserved) >= MAX_SECTIONS:
+            break
+        reserved.add(i)
+    return [sections[i] for i in sorted(reserved)]
+
+
 def split_text(text: str) -> list[Section]:
     sections: list[Section] = []
     captions: list[Section] = []
     title = "正文开头 / Opening text"
+    parent = ""
     body: list[str] = []
     stopped = False
 
     def flush() -> None:
-        if body and title.casefold() != "abstract" and len(sections) < MAX_SECTIONS:
+        if body and title.casefold() != "abstract":
             sections.append(Section(title, excerpt(" ".join(body))))
         body.clear()
 
@@ -66,15 +91,18 @@ def split_text(text: str) -> list[Section]:
                 continue
             if not stopped:
                 flush()
-                title = heading
+                nested = re.match(r"^\d+\.\d", clean) or clean.startswith("### ")
+                if not nested:
+                    parent = heading
+                title = f"{parent} — {heading}" if nested and parent else heading
         elif _CAPTION.match(line) and len(captions) < MAX_CAPTIONS:
             captions.append(Section(line.split(":", 1)[0].split(". ", 1)[0][:60], excerpt(line)))
-        elif not stopped and len(sections) < MAX_SECTIONS:
+        elif not stopped:
             # Never accumulate more than we will put in a research note.
             if sum(len(piece) + 1 for piece in body) < EXCERPT_CHARS:
                 body.append(line[:EXCERPT_CHARS + 1])
     flush()
-    return sections + captions
+    return _select_sections(sections) + captions
 
 
 def _require(module: str, extra: str):
@@ -97,8 +125,9 @@ def _grobid(pdf: bytes, base_url: str) -> list[Section]:
     for div in root.findall(".//t:body//t:div", ns):
         title = div.findtext("t:head", default="", namespaces=ns).strip()
         body = excerpt(" ".join("".join(p.itertext()) for p in div.findall("t:p", ns)))
-        if title and body and len(results) < MAX_SECTIONS:
+        if title and body and title.casefold() != "abstract":
             results.append(Section(title, body))
+    results = _select_sections(results)
     for fig in root.findall(".//t:figure", ns)[:MAX_CAPTIONS]:
         desc = fig.find("t:figDesc", ns)
         if desc is not None and (text := excerpt(" ".join(desc.itertext()))):
