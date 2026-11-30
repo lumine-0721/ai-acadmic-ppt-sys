@@ -59,9 +59,21 @@ from .layouts import (
     select_deck_layouts,
 )
 from .preview import render_schematic_preview
+from .select import LAYOUT_SELECTION_ARTIFACT, PageLayoutChoice, select_deck_layouts_ls
 from .validate import validate_page_design
 
 ARTIFACT = "page_design.json"
+
+_J1B_TEMP_BUILDER_BRIDGE: dict[str, str] = {
+    "cover": "cover",
+    "section_divider": "section",
+    "statement": "quote",
+    "bullets": "single-column",
+    "two_column": "two-content",
+    "three_card": "three-card",
+    "media_text": "image-left",
+    "full_visual": "full-bleed",
+}
 
 _CONCISE_RE = re.compile(
     r"少字|字少|文字精简|少放文字|少写字|少文字|简短|精炼|言简意赅|less text|minimal text|fewer words|concise",
@@ -263,8 +275,12 @@ def _design_single_page(
     concise_budget: int | None,
     *,
     theme: ThemeTokens = ACADEMIC_DEFAULT_THEME,
+    choice: PageLayoutChoice | None = None,
 ) -> PageDesignEntry:
     notes: list[str] = []
+
+    if choice is not None and choice.reasoning:
+        notes.append(f"LS({choice.layout_id}, runner_up={choice.runner_up}): {choice.reasoning}")
 
     # B2 rule: page.content_summary is a planning note for speakers/designers, NEVER slide body text.
     if page.content_summary.strip():
@@ -277,8 +293,9 @@ def _design_single_page(
     else:
         points = list(page.key_points)
 
+    builder_id = _J1B_TEMP_BUILDER_BRIDGE.get(layout_id, layout_id)
     elements = build_layout_elements(
-        layout_id,
+        builder_id,
         page,
         points,
         real_visuals,
@@ -364,15 +381,18 @@ def run_stage_f(
         theme = get_theme(theme_id)
         theme_method = "explicit"
         theme_rationale = f"显式指定主题 `{theme.theme_id}`。"
+        theme_runner_up = None
+        theme_runner_up_missing = False
     else:
         selection = select_theme(production, slide_plan, client=client)
         theme = get_theme(selection.theme_id)
         theme_method = selection.method
         theme_rationale = selection.rationale
+        theme_runner_up = getattr(selection, "runner_up", None)
+        theme_runner_up_missing = bool(getattr(selection, "runner_up_missing", False))
     reg_by_id = {a.asset_id: a for a in reg.assets}
     uir_by_id = {r.request_id: r for r in uir.requests} if uir else {}
     concise_budget = _concise_budget(production)
-    claims = _load_research_claims(run_dir)
 
     per_page_items = [
         _build_page_items(p, mapping, reg_by_id, uir_by_id, run_dir) for p in slide_plan.pages
@@ -381,26 +401,25 @@ def run_stage_f(
     placeholders_all = [x[1] for x in per_page_items]
     citations_all = [x[2] for x in per_page_items]
 
-    layout_ids = select_deck_layouts(
+    ls_result = select_deck_layouts_ls(
         slide_plan.pages,
         real_visuals_all,
-        placeholders_all,
-        production,
+        run_dir=run_dir,
+        client=client,
         concise=(concise_budget is not None),
-        page_citations=citations_all,
-        research_claims=claims,
     )
 
     pages = [
         _design_single_page(
             p,
-            layout_ids[idx],
+            ls_result.choices[idx].layout_id,
             real_visuals_all[idx],
             placeholders_all[idx],
             citations_all[idx],
             run_dir,
             concise_budget,
             theme=theme,
+            choice=ls_result.choices[idx],
         )
         for idx, p in enumerate(slide_plan.pages)
     ]
@@ -417,6 +436,21 @@ def run_stage_f(
     if problems:
         raise LayoutRuleError("page design validation failed:\n- " + "\n- ".join(problems))
     write_contract(design, run_dir / ARTIFACT)
+    (run_dir / LAYOUT_SELECTION_ARTIFACT).write_text(
+        json.dumps(
+            ls_result.to_artifact_dict(
+                run_id=production.run_id,
+                theme_id=theme.theme_id,
+                theme_method=theme_method,
+                theme_runner_up=theme_runner_up,
+                runner_up_missing=theme_runner_up_missing,
+            ),
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     return design
 
 

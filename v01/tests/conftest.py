@@ -116,6 +116,7 @@ GOOD_C = {
 GOOD_TH = {
     "theme_id": "eco-canopy",
     "rationale": "城市热岛效应属于城市生态与气候科学主题，选用森林生态高对比主题以契合受众与科普风格。",
+    "runner_up": "academic-default",
 }
 
 
@@ -132,6 +133,7 @@ def _clean_env(monkeypatch):
     monkeypatch.setenv("PPTV01_RELEVANCE", "structural")   # never load an ML model in unit tests
     monkeypatch.setenv("PPTV01_PIXEL_RULES", "off")        # never load CLIP in unrelated unit tests
     monkeypatch.setenv("PPTV01_ASSETS", "none")            # never hit Commons/OpenAlex from unit tests
+    monkeypatch.setenv("PPTV01_LAYOUT_SELECT", "rule")     # isolate unrelated tests; LS tests explicitly unset this
 
 
 @pytest.fixture(autouse=True)
