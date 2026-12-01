@@ -39,7 +39,7 @@ _EIGHT_STEP_ORDER = """\
 2. 章节分隔页（page_role=section_divider）→ section_divider
 3. 有真实绑定图表/表格/大图且文字极少（≤1 条简短要点且 ≤50 字）→ full_visual
 4. 有真实绑定图片/图表/表格/结构图且配有说明要点 → media_text
-5. 明确有 3–5 个有序步骤分组（标题以「第一步/阶段一/步骤1/Step 1/Phase 1/1./①/递增年份」等明显步骤序列开头）且无绑定视觉资产 → timeline；否则 2 个语义分组 → two_column（group_count=2）
+5. 明确有 3–5 个有序步骤分组（标题以「第一步/阶段一/步骤1/Step 1/Phase 1/1./①」等明显步骤序列开头）且无绑定视觉资产 → timeline；否则 2 个语义分组 → two_column（group_count=2）
 6. 明确有 3 个并行语义分组（len(groups)==3）→ three_card（group_count=3）；4 个并行语义分组（len(groups)==4）→ four_card（group_count=4）
 7. 单一核心结论/总结页/极简焦点页（无分组、无视觉资产，且总字数不超过 statement 槽位上限）→ statement
 8. 其余普通要点页 → bullets"""
@@ -103,7 +103,7 @@ _LS_SYSTEM_PROMPT_TEMPLATE = """\
 硬性规则：
 1. 每页必须先在心里列出 2-3 个候选版式再做决定（slides_maker），并在 `reasoning` 里写清为何胜过最接近的 `runner_up`（PPTAgent 格式），`runner_up` 必须是目录里的合法 id 且不得等于 `layout_id`。
 2. 输出数组长度必须严格等于输入页数，按 `page_id` 顺序一一对应。
-3. 角色硬约束：`page_role=cover` 必须选 `cover`；`page_role=section_divider` 必须选 `section_divider`；`page_role=quote_statement` 必须选 `statement`。
+3. 角色硬约束：`page_role=cover` 必须选 `cover`；`page_role=section_divider` 必须选 `section_divider`；`page_role=quote_statement` 必须选 `statement`；`page_role=summary` 无绑定视觉时必须选 `statement`（有绑定视觉时仅限 `media_text` / `full_visual`）。
 4. 视觉与分组硬约束：有真实绑定视觉资产时，必须选带视觉槽的版式（`cover` / `media_text` / `full_visual`）；无视觉资产时不得选 `media_text` 或 `full_visual`。有分组时，若选分组版式，`group_count` 必须严格等于本页 `groups` 数量。
 5. 每个槽位的字数和条数必须严格落在 Schema 声明的 [min, max] 范围内。
 6. `slot_map` 里的所有文字只能取自本页的 `title`、`headline`、`key_points` 或 `groups`（允许去掉末尾标点或截取原文子句），绝不允许编造新事实、新数字或外部信息。
@@ -257,13 +257,15 @@ def _is_grounded_in_page(text: str, page_norm: str) -> bool:
     return False
 
 
-def _allowed_layouts_for_role(role: PageRole) -> set[str] | None:
+def _allowed_layouts_for_role(role: PageRole, *, has_visual: bool = False) -> set[str] | None:
     if role is PageRole.cover:
         return {"cover"}
     if role is PageRole.section_divider:
         return {"section_divider"}
     if role is PageRole.quote_statement:
         return {"statement"}
+    if role is PageRole.summary:
+        return {"media_text", "full_visual"} if has_visual else {"statement"}
     return None
 
 
@@ -282,6 +284,8 @@ def _suggest_alternatives(
         cands.append("section_divider")
     elif role is PageRole.quote_statement:
         cands.append("statement")
+    elif role is PageRole.summary:
+        cands.extend(["media_text", "full_visual"] if has_visual else ["statement"])
     elif has_visual:
         cands.extend(["media_text", "full_visual"])
     else:
@@ -414,7 +418,23 @@ def _default_slot_map_for_layout(
         elif sl.kind == "line":
             if spec.id == "cover" and len(pts) >= 2 and not concise:
                 if not strict_cover_subtitle:
-                    smap[sl.slot_id] = pts[:4]
+                    kept_sub: list[str] = []
+                    used_sub = 0
+                    for p in pts[:4]:
+                        if used_sub + len(p) <= sl.max_chars:
+                            kept_sub.append(p)
+                            used_sub += len(p)
+                        else:
+                            rem_sub = sl.max_chars - used_sub
+                            if rem_sub >= 4:
+                                clipped = _bound_verbatim_text(p, rem_sub)
+                                if clipped:
+                                    kept_sub.append(clipped)
+                                    used_sub += len(clipped)
+                            break
+                    if not kept_sub:
+                        kept_sub = [_bound_verbatim_text(pts[0], sl.max_chars)]
+                    smap[sl.slot_id] = kept_sub
                 else:
                     joined = pts[:4]
                     if sum(len(x) for x in joined) <= sl.max_chars and len(joined) <= sl.max_items:
@@ -553,6 +573,8 @@ def _candidate_layouts_for_rule_page(
         return ["section_divider"]
     if role is PageRole.quote_statement:
         return ["statement"]
+    if role is PageRole.summary:
+        return ["media_text", "full_visual"] if has_vis else ["statement"]
 
     cands: list[str] = [primary_lid]
     if idx == 0 and raw_role is None and n_pages >= 3:
@@ -610,14 +632,14 @@ def _validate_single_page_item(
     # Hard rule: page_role constraint
     raw_role = getattr(page, "page_role", None)
     role = raw_role or PageRole.content
-    allowed_for_role = _allowed_layouts_for_role(role)
+    has_vis = bool(visuals)
+    allowed_for_role = _allowed_layouts_for_role(role, has_visual=has_vis)
     if allowed_for_role is not None and lid not in allowed_for_role:
         errors.append(
             f"{pid}: page_role={role.value!r} requires layout in {sorted(allowed_for_role)}, got {lid!r}"
         )
 
     # Hard rule: visual asset requirement (both directions)
-    has_vis = bool(visuals)
     req_vis_slots = [s for s in spec.visual_slots if s.required]
     if req_vis_slots and not has_vis:
         alts = _suggest_alternatives(page, False, lid)
@@ -640,7 +662,7 @@ def _validate_single_page_item(
         if not ordered_steps:
             alts = _suggest_alternatives(page, has_vis, lid)
             errors.append(
-                f"{pid}: layout 'timeline' requires 3..5 groups with explicit ordered step/phase/ordinal/year "
+                f"{pid}: layout 'timeline' requires 3..5 groups with explicit ordered step/phase/ordinal "
                 f"headings (got {n_groups} unordered or out-of-range group(s); suggested alternatives: {alts})"
             )
     if spec.group_count is not None and n_groups != spec.group_count:

@@ -174,29 +174,57 @@ def select_chart_type(
 
 UNKNOWN_LICENSE_LABEL = "许可：未知（未核实）"
 
+_UNVERIFIED_LICENSE_TOKENS: frozenset[str] = frozenset(
+    {"unknown", "unverified", "unspecified", "none", "n/a", "null", "未知", "未核实"}
+)
+
+# Strict word-boundary matcher for explicit open/standard licenses embedded inside a source string.
+# Intentionally avoids bare substrings like "mit" (which falsely matched "Smithsonian" / "Limited")
+# or standalone institution names like "MIT Energy Initiative".
+_EMBEDDED_LICENSE_RE = re.compile(
+    r"(?:"
+    r"\bCC[\s\-]+(?:BY(?:[\s\-]+(?:SA|NC|ND|NC-SA|NC-ND))?(?:\s+\d+(?:\.\d+)?)?|0(?:\s+1\.0)?)\b"
+    r"|\bCC0\b"
+    r"|\bPublic\s+Domain\b"
+    r"|\bMIT\s+License\b"
+    r"|\bApache(?:[\s\-]+2\.0|\s+License)\b"
+    r"|\bBSD(?:[\s\-]+(?:2|3)[\s\-]+Clause|\s+License)\b"
+    r"|\bODbL\b"
+    r"|公有领域"
+    r"|知识共享"
+    r")",
+    re.I,
+)
+
 
 def format_chart_source_with_audit(source_name: str, license_str: str = "") -> tuple[str, bool]:
     """Format visible chart attribution line without ever fabricating an unverified license.
 
-    Returns ``(formatted_line, license_missing)``. When ``license_str`` is blank and no license
-    is already present inside ``source_name``, appends ``（许可：未知（未核实））`` and returns
+    Returns ``(formatted_line, license_missing)``. When ``license_str`` is blank/unverified
+    and no explicit license appears in ``source_name`` (whether or not ``source_name`` already
+    starts with ``数据来源：``), appends ``（许可：未知（未核实））`` and returns
     ``license_missing=True``.
     """
-    name = (source_name or "").strip() or "公开数据集"
+    raw_name = (source_name or "").strip() or "公开数据集"
+    body = raw_name[len("数据来源：") :].strip() if raw_name.startswith("数据来源：") else raw_name
+    body = body or "公开数据集"
+
     lic = (license_str or "").strip()
-    if lic.casefold() in ("unknown", "unverified", "unspecified", "none", "n/a", "null", "未知", "未核实"):
+    if lic.casefold() in _UNVERIFIED_LICENSE_TOKENS:
         lic = ""
-    if name.startswith("数据来源："):
-        has_lic = bool(lic) or any(tok in name.casefold() for tok in ("cc ", "mit", "apache", "bsd", "public domain", "cc0", "许可："))
-        return name, (not has_lic)
+
     if lic:
-        if lic.casefold() not in name.casefold():
-            return f"数据来源：{name}（{lic}）", False
-        return f"数据来源：{name}", False
-    # Never fabricate a license name (e.g. CC BY 4.0) when metadata is absent
-    if any(tok in name.casefold() for tok in ("cc by", "cc0", "public domain", "mit", "apache", "bsd", "odbl")):
-        return f"数据来源：{name}", False
-    return f"数据来源：{name}（{UNKNOWN_LICENSE_LABEL}）", True
+        if lic.casefold() not in body.casefold():
+            return f"数据来源：{body}（{lic}）", False
+        return f"数据来源：{body}", False
+
+    if UNKNOWN_LICENSE_LABEL in body:
+        return f"数据来源：{body}", True
+
+    if _EMBEDDED_LICENSE_RE.search(body):
+        return f"数据来源：{body}", False
+
+    return f"数据来源：{body}（{UNKNOWN_LICENSE_LABEL}）", True
 
 
 def format_chart_source_line(source_name: str, license_str: str = "") -> str:

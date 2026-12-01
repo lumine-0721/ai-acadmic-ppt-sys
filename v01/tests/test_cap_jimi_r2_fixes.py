@@ -222,6 +222,27 @@ def test_r2_ls_cover_role_requires_cover_layout():
     with pytest.raises(ValueError, match="page_role='cover'"):
         validate_ls_response(bad_raw, pages, [[]])
 
+    # Non-strict cover subtitle default slot_map must also respect cover.subtitle max_chars
+    from pptv01.f_layout.catalog import get_catalog_layout
+    from pptv01.f_layout.select import _default_slot_map_for_layout
+
+    cover_spec = get_catalog_layout("cover")
+    sub_slot = next(s for s in cover_spec.slots if s.slot_id == "subtitle")
+    long_cover = SlidePage(
+        page_id="S001",
+        page_role=PageRole.cover,
+        title="超长副标题封面",
+        goal="封面",
+        key_points=["这是一段刻意拉长的封面副标题第一要点文本用于触发字符上限裁剪"] * 4,
+        content_summary="s",
+        speaker_notes="开场。介绍主题。",
+        visual_intent="cover",
+    )
+    smap = _default_slot_map_for_layout(long_cover, cover_spec, [], strict_cover_subtitle=False)
+    sub_val = smap["subtitle"]
+    sub_chars = sum(len(x) for x in sub_val) if isinstance(sub_val, list) else len(str(sub_val))
+    assert sub_chars <= sub_slot.max_chars
+
 
 def test_r2_ls_concise_is_enforced_or_removed(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("PPTV01_LAYOUT_SELECT", raising=False)
@@ -343,3 +364,93 @@ def test_r2_chart_without_license_is_not_labelled_cc_by(tmp_path: Path):
     notes_txt = slide.notes_slide.notes_text_frame.text
     assert "CC BY" not in slide_txt and UNKNOWN_LICENSE_LABEL in slide_txt
     assert "CC BY" not in notes_txt and "license_missing=true" in notes_txt
+
+
+def test_r2_ls_summary_role_is_constrained():
+    """page_role=summary without bound visuals MUST be constrained to statement (rejects bullets/cover)."""
+    pages = [
+        SlidePage(
+            page_id="S005",
+            page_role=PageRole.summary,
+            title="全篇研究结论与行动建议",
+            goal="总结核心发现",
+            key_points=["核心发现一：夜间热岛强度显著高于白昼", "核心发现二：绿地与水体协同降温最有效"],
+            content_summary="s",
+            speaker_notes="总结页回顾核心结论。给出后续规划建议。",
+            visual_intent="summary",
+        )
+    ]
+    bad_raw = {
+        "pages": [
+            {
+                "page_id": "S005",
+                "layout_id": "bullets",
+                "slot_map": {
+                    "title": "全篇研究结论与行动建议",
+                    "body": ["核心发现一：夜间热岛强度显著高于白昼", "核心发现二：绿地与水体协同降温最有效"],
+                },
+                "reasoning": "尝试用 bullets 展示总结页。",
+                "runner_up": "statement",
+            }
+        ]
+    }
+    with pytest.raises(ValueError, match="page_role='summary'"):
+        validate_ls_response(bad_raw, pages, [[]])
+
+    good_raw = {
+        "pages": [
+            {
+                "page_id": "S005",
+                "layout_id": "statement",
+                "slot_map": {
+                    "title": "全篇研究结论与行动建议",
+                    "claim": "核心发现一：夜间热岛强度显著高于白昼",
+                    "support": ["核心发现二：绿地与水体协同降温最有效"],
+                },
+                "reasoning": "summary 页落到留白聚焦的 statement 版式。",
+                "runner_up": "bullets",
+            }
+        ]
+    }
+    validated, _warns = validate_ls_response(good_raw, pages, [[]])
+    assert len(validated) == 1 and validated[0].layout_id == "statement"
+
+    # Rule fallback also obeys the same constraint
+    rule_res = rule_select_layouts(pages, [[]])
+    assert rule_res.choices[0].layout_id == "statement"
+
+
+def test_r2_chart_license_label_no_substring_false_positive():
+    """Substring tokens like 'mit' in Smithsonian/Limited or prefixed '数据来源：' must NEVER bypass missing-license labelling."""
+    from pptv01.g_build.chart_rules import format_chart_source_with_audit
+
+    # Substring false positives (contain 'mit' inside words or institution names)
+    for src in (
+        "Smithsonian Institution",
+        "Acme Analytics Limited",
+        "Global Climate Committee",
+        "MIT Energy Initiative",
+        "数据来源：Smithsonian Institution",
+        "数据来源：World Bank",
+        "数据来源：Acme Limited",
+    ):
+        line, missing = format_chart_source_with_audit(src, "")
+        assert missing is True, f"expected license_missing=True for {src!r}, got line={line!r}"
+        assert UNKNOWN_LICENSE_LABEL in line, f"missing unknown label for {src!r}, got {line!r}"
+        assert "CC BY" not in line
+        assert line.startswith("数据来源：")
+        assert not line.startswith("数据来源：数据来源：")
+
+    # Explicit verified licenses must pass cleanly with license_missing=False
+    line_mit, miss_mit = format_chart_source_with_audit("Internal Benchmark", "MIT")
+    assert miss_mit is False and line_mit == "数据来源：Internal Benchmark（MIT）"
+
+    line_cc, miss_cc = format_chart_source_with_audit("数据来源：World Bank（CC BY 4.0）", "")
+    assert miss_cc is False and line_cc == "数据来源：World Bank（CC BY 4.0）"
+
+    line_emb_mit, miss_emb_mit = format_chart_source_with_audit("Open Dataset (MIT License)", "")
+    assert miss_emb_mit is False and UNKNOWN_LICENSE_LABEL not in line_emb_mit
+
+    # Idempotent when UNKNOWN_LICENSE_LABEL is already present
+    line_idem, miss_idem = format_chart_source_with_audit(f"数据来源：World Bank（{UNKNOWN_LICENSE_LABEL}）", "")
+    assert miss_idem is True and line_idem.count(UNKNOWN_LICENSE_LABEL) == 1
