@@ -151,3 +151,13 @@ pptv01 run "把这篇论文做成 10 分钟组会汇报" --paper arXiv:1706.0376
 默认用 pypdf；选装 `.[paper-pdfplumber]` 或 `.[paper-docling]` 后，设 `PPTV01_PAPER_PARSER=pdfplumber`
 或 `docling`。设 `PPTV01_GROBID_URL` 可把公开论文 PDF 交给指定 GROBID 服务解析（也可显式设置
 `PPTV01_PAPER_PARSER=grobid`）；显式解析器优先。用 `pptv01 doctor` 检查可选依赖或服务。
+
+### 导出 PDF、Marp 和讲者备注
+
+运行 `pptv01 export <run_dir>` 生成全部格式；例如 `pptv01 export runs/example --to md,notes`
+只生成 Markdown 和讲稿。`deck.pptx` 以只读方式打开，输入文件保持原样。输出在 `exports/`：
+`deck.pdf`、`deck.md`（图片相对引用 `media/`）、`speaker_notes.md`，以及记录本次各文件
+SHA-256、生成方式和 UTC 时间的 `manifest.json`。可选的 `slide_plan.json` 和
+`research_brief.json` 用于补全标题及逐页出处。Windows 优先使用 PowerPoint COM；
+不可用时尝试 LibreOffice。两个转换器均不可用时 PDF 会明确报错，此时仍可单独导出 Markdown。
+使用 agent 文件交换时，可给 run 加 --agent-answerer Codex，使报告与 trace 写入实际答题方；API 模式不接受此选项。

@@ -21,3 +21,4 @@
 - Optional: **pywin32** (PSF License, <https://github.com/mhammond/pywin32>, `[windows]` extra), **fastembed** (Apache-2.0), **sentence-transformers** (Apache-2.0), **BAAI/bge-reranker-v2-m3** (MIT), **pyalex** (MIT).
 - **arXiv Atom API** ([API 用户手册](https://info.arxiv.org/help/api/user-manual.html), [使用条款](https://info.arxiv.org/help/api/tou.html))：独立实现 Atom 请求与字段映射，参考 [lukasschwab/arxiv.py](https://github.com/lukasschwab/arxiv.py)（MIT），不引入运行时依赖；论文版权与元数据使用条款分别处理。
 - 论文可选解析器：**pypdf**（BSD-3-Clause，`[paper]`）、**pdfplumber**（MIT，`[paper-pdfplumber]`）、**Docling**（MIT，`[paper-docling]`）、**GROBID**（Apache-2.0，外部服务）。
+- 导出器参考 [pptx2md](https://github.com/ssine/pptx2md)（Apache-2.0）的幻灯片遍历思路及 [Marp CLI](https://github.com/marp-team/marp-cli)（MIT）的 Markdown 方言；独立实现，不新增运行时依赖。

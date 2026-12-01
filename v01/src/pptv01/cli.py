@@ -14,7 +14,7 @@ from pathlib import Path
 
 from pptv01.contracts import CONTRACT_FILES, RunOverall, UserInputRequests, export_schemas, load_contract
 from pptv01.doctor import format_doctor_report, run_doctor
-from pptv01.llm import AwaitingAgentResponse, LLMConfigError, LLMError, client_from_env
+from pptv01.llm import AgentClient, AwaitingAgentResponse, LLMConfigError, LLMError, client_from_env
 from pptv01.paper.arxiv import paper_ids
 from pptv01.runner import run_pipeline
 from pptv01.user_requests import USER_INPUT_REQUESTS_FILE, provide_user_input
@@ -43,6 +43,11 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     try:
+        answerer = getattr(args, "agent_answerer", None)
+        if answerer is not None:
+            if not isinstance(client, AgentClient) or not answerer.strip() or not answerer.isprintable():
+                raise ValueError("--agent-answerer requires an agent backend and a printable, nonempty name")
+            client.model_id = f"agent:{answerer.strip()} (manual, not an API model)"
         report, run_dir = run_pipeline(
             args.utterance,
             Path(args.out),
@@ -138,6 +143,16 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_deck_export(args: argparse.Namespace) -> int:
+    from pptv01.exporters import export_run
+    try:
+        print(export_run(Path(args.run_dir), args.to))
+    except Exception as exc:
+        print(f"export failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _cmd_validate(args: argparse.Namespace) -> int:
     try:
         load_contract(CONTRACT_FILES[args.kind], Path(args.file))
@@ -204,6 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run", help="run the chain for one utterance")
     r.add_argument("utterance")
     r.add_argument("--out", default="runs", help="root dir; creates <out>/<run_id>/")
+    r.add_argument("--agent-answerer", help="label the actual answerer in manual agent run reports")
     r.add_argument("--run-id", default=None)
     r.add_argument("--paper", action="append", default=[], metavar="ARXIV_ID",
                    help="explicit arXiv paper ID or abs URL; repeat up to three times (no local PDFs)")
@@ -220,6 +236,10 @@ def main(argv: list[str] | None = None) -> int:
     doc = sub.add_parser("doctor", help="check Windows PowerPoint/Excel COM, pywin32, CJK fonts, and optional tools")
     doc.add_argument("--json", action="store_true", help="output machine-readable JSON")
     doc.set_defaults(fn=_cmd_doctor)
+    out = sub.add_parser("export", help="export a finished run to PDF, Marp Markdown and printable notes")
+    out.add_argument("run_dir")
+    out.add_argument("--to", default="pdf,md,notes", help="comma-separated pdf,md,notes (default: all)")
+    out.set_defaults(fn=_cmd_deck_export)
     e = sub.add_parser("export-schemas", help="write JSON Schemas from the Pydantic contracts")
     e.add_argument("--out", default="contracts")
     e.set_defaults(fn=_cmd_export)
