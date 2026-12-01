@@ -16,15 +16,17 @@
 4. `d26f46827abe18ca8d5c46a42e36adb7c6804b75` — `基米` — `cap-jimi-r2-R3: add formula-derived four_card and ordered-step timeline layouts (10 catalog layouts)`
 5. `95fdbcd8be555b71ca8f6f9287761eec76dc1493` — `基米` — `cap-jimi-r2-R2: deduplicate citations by DOI/URL and prevent brief-group rule fallback deadlock`
 6. `a41d6f1f331732de051a435c033a6f0b9cd7b2ea` — `基米` — `cap-jimi-r2-R0: preserve bullet-cover direct rendering and avoid breathing-flip on already-diverse decks`
+7. `4686d81b7f5498621ea1143f440a2948bec19bb3` — `基米` — `cap-jimi-r2-R3: add R2 delivery receipt declaration (836 passed, G3-G29 self-verified)`
+8. `9408d58915eeaa98e90d587590a621cb16ad3a4d` — `基米` — `cap-jimi-r2-R0: constrain summary role, fix chart license word-boundary & prefix audit, align timeline prompt & cover max_chars`
 
-`git diff --stat ccecd60..a41d6f1` 末行：
+`git diff --stat ccecd60..9408d58` 末行：
 ```text
- 42 files changed, 16613 insertions(+), 377 deletions(-)
+ 43 files changed, 16932 insertions(+), 379 deletions(-)
 ```
 
 ## 2. 两平台全量 pytest 结果
 
-### Windows（本机实测，清环境 G28）
+### Windows（本机实测，清环境 G28，基于 `9408d58`）
 
 执行前已清空所有 `PPTV01_*`、`A8_API_KEY`、`KEENABLE_API_KEY`、`FIRECRAWL_API_KEY` 环境变量；命令：`.\.venv\Scripts\python.exe -m pytest -o addopts="" -q -rs`。
 
@@ -32,12 +34,12 @@
 ```text
 ........................................................................ [ 68%]
 ........................................................................ [ 77%]
-.................................................................s...... [ 86%]
+...................................................................s.... [ 85%]
 ........................................................................ [ 94%]
-.............................................                            [100%]
+...............................................                          [100%]
 =========================== short test summary info ===========================
 SKIPPED [1] tests\test_stage_h.py:92: LibreOffice (soffice) and pdftoppm not installed in environment
-836 passed, 1 skipped in 579.45s (0:09:39)
+838 passed, 1 skipped in 576.45s (0:09:36)
 TRUE_PYTEST_EXIT=0
 POWERPNT_AFTER=0
 ```
@@ -46,7 +48,7 @@ POWERPNT_AFTER=0
 
 - 状态：`not_run: Windows-only host`（本机无 Linux/unshare 环境，交由验证者在 Linux 容器重跑 G1/G2）。
 
-## 3. 本机 GOAL 自检汇总（基于 `a41d6f1`）
+## 3. 本机 GOAL 自检汇总（基于 `9408d58`）
 
 | 编号 | 本机自检 | 实测摘要 |
 |---|---|---|
@@ -75,7 +77,7 @@ POWERPNT_AFTER=0
 | G25 | PASS | `test_r6_3_layout_eligibility.py`、`fixtures/r6_theme_snapshot/` diff 为空；`test_r5_3` AST 与 `ccecd60` 完全一致 |
 | G26 | PASS | `6 passed`（`select.py` 三项 + R1-9 三个测试缺口） |
 | G27 | PASS | `g_pptx/stage.py`、`f_layout/stage.py`、`g_build/compile_ops.py` 均无 `or "CC BY 4.0"`；测试 `1 passed` |
-| G28 | PASS (本机实测) | `836 passed, 1 skipped`，`exit=0`，`POWERPNT_AFTER=0`（待 lumine 复核） |
+| G28 | PASS (本机实测) | `838 passed, 1 skipped`，`exit=0`，`POWERPNT_AFTER=0`（待 lumine 复核） |
 | G29 | PASS (本机实测) | Demo C (`T02`) 跑通 COM、生成 `citations.json` 与讲者备注全表（待 lumine 复核） |
 
 ## 4. R0-3 快照与断言改动说明
@@ -85,6 +87,10 @@ POWERPNT_AFTER=0
   - 删掉/替换的旧断言：不再拿新的 10 版式 `compile_layout` 坐标直接去比对 `v01/tests/fixtures/r6_theme_snapshot/` 中 R6 旧版手写几何的 `x_in/y_in/w_in/h_in`（原 `fixtures/` 一字节未动）；改为在 `v01/tests/data/cap_jimi/r6_1_snapshots/{T36,T12,T26,T02}/` 下保存当前 `compile_layout` + `compile_deck_ops` 的确定性快照并做逐元素、逐 op 严格比对，避免把旧版手写像素坐标与新版目录公式编译结果强行混比。
 - **`v01/tests/test_r7_3_theme_library.py`**：
   - 收紧 `test_r7_3_academic_default_matches_pre_r7_snapshot`：除 `bg_canvas` 外，新增对非背景元素 `color_hex`、`fill_hex`、`font_size_pt` 的断言（均与 `ACADEMIC_DEFAULT_THEME` token 与 `MIN_FONT_PT` 一致），并更正了与实际断言口径一致的 docstring。
+
+- **`v01/src/pptv01/f_layout/catalog/full_visual.json` 几何微调说明**：
+  - 将 `visual.box` 从 `y_in=1.55, h_in=4.10` 微调为 `y_in=1.48, h_in=4.32`，`takeaway.box.y_in` 从 `5.82` 微调为 `5.92`（`h_in=0.56` 不变，公式推导容量完全不变）。
+  - 原因：R0-6 开启 Stage F 真多样性后，带 3:2 横图与一句 `takeaway` 的实证页会真正选到 `full_visual`；旧 `y_in=1.55, h_in=4.10` 搭配底部 `takeaway`/引文区压缩后，3:2 等比缩放后的图片面积容易逼近大图区面积下限或与 `takeaway` 间距偏紧。上移 0.07 in（仍位于标题分隔线 `y=1.44` 之下）并给足 4.32 in 高度、将 `takeaway` 下移至 `5.92`（底边 `6.48 < 6.55` 引文带），在零重叠前提下保证 3:2 大图面积稳定达到视觉主图要求，使 `test_r5_3` / `test_r6_3` 能在不放松门禁、不改测试的前提下自然走通 `full_visual`。
 
 ## 5. R0-8 其余四条审查意见逐条回应
 
@@ -105,16 +111,18 @@ POWERPNT_AFTER=0
 
 ### 新增测试文件
 - `v01/tests/test_cap_jimi_r2_rulings.py`（原样放入，8 条裁定锁定测试，未修改一字节）
-- `v01/tests/test_cap_jimi_r2_fixes.py`（9 条 R0 回归测试）：
+- `v01/tests/test_cap_jimi_r2_fixes.py`（11 条 R0 与初验复核回归测试）：
   - `test_r2_diversity_under_target_fails_even_with_slide_plan`
   - `test_r2_adjacent_duplicate_is_warning_only`
   - `test_r2_full_visual_without_visual_not_exempt`
   - `test_r2_statement_with_support_bullets_exempt_within_max`
   - `test_r2_pie_requires_sum_near_100`
   - `test_r2_ls_rule_fallback_is_validated`
-  - `test_r2_ls_cover_role_requires_cover_layout`
+  - `test_r2_ls_cover_role_requires_cover_layout`（含非严格路径封面副标题 `max_chars` 上限断言）
+  - `test_r2_ls_summary_role_is_constrained`
   - `test_r2_ls_concise_is_enforced_or_removed`
   - `test_r2_chart_without_license_is_not_labelled_cc_by`
+  - `test_r2_chart_license_label_no_substring_false_positive`
 - `v01/tests/test_cap_jimi_r2_patches.py`（11 条 R1 bug + 缺口回归测试）：
   - `test_r2_occupancy_empty_content_page_is_flagged`
   - `test_r2_stage_g_diagram_overflow_raises`
